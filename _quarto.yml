@@ -23,6 +23,12 @@ csl: ieee.csl
 
 filters:
   - acronyms
+  - filters/highlights.lua
+
+header-includes: |
+  \usepackage{pdfpages}
+  \tcbuselibrary{skins}
+  \newtcolorbox{highlights}{enhanced, before skip=6pt, after skip=6pt, top=1.5mm, bottom=1.5mm, boxsep=0.5mm, arc=1.85mm, colback=blue!5!white, colframe=gray!80!black, boxrule=0.5mm}
 
 acronyms:
   fromfile: acronyms.yml
@@ -33,6 +39,7 @@ format:
   kinyonga-book-html:
     number-sections: true
     number-depth: 3
+    css: thesis.css
   kinyonga-book-pdf: default
 
 execute:

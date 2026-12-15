@@ -31,19 +31,13 @@ contributes:
         - path: orange-book.lua
           at: post-quarto
       format-resources:
-        - fonts/Jost-Regular.ttf
-        - fonts/Jost-SemiBold.ttf
-        - fonts/Jost-Bold.ttf
-        - fonts/LibreFranklin-Regular.ttf
-        - fonts/LibreFranklin-Medium.ttf
-        - fonts/LibreFranklin-Italic.ttf
-        - fonts/LibreFranklin-SemiBold.ttf
-        - fonts/LibreFranklin-SemiBoldItalic.ttf
+        - fonts/texgyreheros-regular.otf
+        - fonts/texgyreheros-bold.otf
+        - fonts/texgyreheros-italic.otf
+        - fonts/texgyreheros-bolditalic.otf
         - fonts/JetBrainsMono-Regular.ttf
         - fonts/JetBrainsMono-Bold.ttf
-        - assets/logo.svg
-        - assets/logo-dark.svg
-        - assets/mark.svg
+        - assets/ist-logo.png
 
     pdf:
       pdf-engine: lualatex
@@ -84,19 +78,13 @@ contributes:
       include-after-body:
         - latex/back-page.tex
       format-resources:
-        - fonts/Jost-Regular.ttf
-        - fonts/Jost-SemiBold.ttf
-        - fonts/Jost-Bold.ttf
-        - fonts/LibreFranklin-Regular.ttf
-        - fonts/LibreFranklin-Medium.ttf
-        - fonts/LibreFranklin-Italic.ttf
-        - fonts/LibreFranklin-SemiBold.ttf
-        - fonts/LibreFranklin-SemiBoldItalic.ttf
+        - fonts/texgyreheros-regular.otf
+        - fonts/texgyreheros-bold.otf
+        - fonts/texgyreheros-italic.otf
+        - fonts/texgyreheros-bolditalic.otf
         - fonts/JetBrainsMono-Regular.ttf
         - fonts/JetBrainsMono-Bold.ttf
-        - assets/logo.svg
-        - assets/logo-dark.svg
-        - assets/mark.svg
+        - assets/ist-logo.png
 
     html:
       theme:
@@ -111,16 +99,10 @@ contributes:
       toc: true
       number-sections: true
       format-resources:
-        - fonts/Jost-Regular.ttf
-        - fonts/Jost-SemiBold.ttf
-        - fonts/Jost-Bold.ttf
-        - fonts/LibreFranklin-Regular.ttf
-        - fonts/LibreFranklin-Medium.ttf
-        - fonts/LibreFranklin-Italic.ttf
-        - fonts/LibreFranklin-SemiBold.ttf
-        - fonts/LibreFranklin-SemiBoldItalic.ttf
+        - fonts/texgyreheros-regular.otf
+        - fonts/texgyreheros-bold.otf
+        - fonts/texgyreheros-italic.otf
+        - fonts/texgyreheros-bolditalic.otf
         - fonts/JetBrainsMono-Regular.ttf
         - fonts/JetBrainsMono-Bold.ttf
-        - assets/logo.svg
-        - assets/logo-dark.svg
-        - assets/mark.svg
+        - assets/ist-logo.png

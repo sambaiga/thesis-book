@@ -46,7 +46,7 @@
 % blocks; the numeral is set in the cover weight because at 42pt the heading
 % weight looks thin.
 \titleformat{\chapter}[display]
-  {\bkHeadingFont\color{knInk}}
+  {\bkHeadingFont\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}
   {\bkCoverFont\fontsize{42}{46}\selectfont\color{knSlateLight}\thechapter}
   {6pt}
   {\Huge\bfseries}
@@ -54,14 +54,14 @@
 \titlespacing*{\chapter}{0pt}{10pt}{22pt}
 
 \titleformat{\section}
-  {\bkHeadingFont\Large\bfseries\color{knInk}}{\thesection}{0.6em}{}
+  {\bkHeadingFont\Large\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}{\thesection}{0.6em}{}
   [{\vspace{2pt}\color{knRule}\titlerule[1.2pt]}]
 \titleformat{\subsection}
-  {\bkHeadingFont\large\bfseries\color{knInk}}{\thesubsection}{0.6em}{}
+  {\bkHeadingFont\large\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}{\thesubsection}{0.6em}{}
 % Without this a `###` falls back to the class default, which in the body face
 % is indistinguishable from a bold paragraph.
 \titleformat{\subsubsection}
-  {\bkHeadingFont\normalsize\bfseries\color{knInk}}{\thesubsubsection}{0.6em}{}
+  {\bkHeadingFont\normalsize\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}{\thesubsubsection}{0.6em}{}
 \titlespacing*{\section}{0pt}{16pt}{6pt}
 \titlespacing*{\subsection}{0pt}{12pt}{4pt}
 \titlespacing*{\subsubsection}{0pt}{10pt}{3pt}
@@ -76,7 +76,6 @@
 % \MakeUppercase is deliberately absent: Jost's capitals are wide, and a long
 % chapter title set in caps wraps the running head onto two lines.
 \fancyhead[L]{\bkHeadingFont\footnotesize\color{knSlate}\leftmark}
-\fancyhead[R]{\bkHeadingFont\footnotesize\color{knSlate}\booktitle}
 \fancyfoot[C]{\bkHeadingFont\footnotesize\color{knSlate}\thepage}
 
 % KOMA sets \chaptermark with the number prefixed; the running head reads better

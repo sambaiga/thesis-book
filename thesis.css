@@ -1,0 +1,9 @@
+/* The thesis highlights box: pale blue ground, grey rim, rounded corners (the tcolorbox of the LaTeX thesis). */
+div.highlights {
+  background: var(--kn-blue-soft);
+  border: 2px solid var(--kn-slate-dark);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+div.highlights p { margin: 0.3rem 0; }

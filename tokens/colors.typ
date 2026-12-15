@@ -77,5 +77,5 @@
 #let kn-light = rgb("#F8FAFC")
 #let kn-dark = rgb("#1E293B")
 #let kn-link = rgb("#107591")
-#let kn-font-body = "Libre Franklin"
-#let kn-font-heading = "Jost"
+#let kn-font-body = "TeX Gyre Heros"
+#let kn-font-heading = "TeX Gyre Heros"
