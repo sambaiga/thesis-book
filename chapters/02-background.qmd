@@ -144,15 +144,19 @@ $$
 \sigma_{\textcolor[HTML]{A6662D}{\mathcal{D}}}  = \sqrt{\sigma_s^2 + \exp(\textcolor[HTML]{A6662D}{\mathbf{z}}_{\epsilon})^2}
 $$ {#eq-ch2-12}
 
+$$
+\,
+$$ {#eq-ch2-13}
+
 $\sigma_s^2$ is the sample variance defined as:
 
 $$
 \sigma_s^2 = \frac{1}{N-1}\sum_{i=1}^N (\textcolor[HTML]{A6662D}{\hat{y}}_i - \textcolor[HTML]{7035B7}{\hat{\mu}})
-$$ {#eq-ch2-13}
+$$ {#eq-ch2-14}
 
 $$
 \textcolor[HTML]{7035B7}{\hat{\mu}} = \frac{1}{N}\sum_{i=1}^N (\textcolor[HTML]{A6662D}{\hat{y}}_i)
-$$ {#eq-ch2-14}
+$$ {#eq-ch2-15}
 
 ### Parametric distribution Learning {#sec-sec-parametreic-dnn-chapter2}
 
@@ -210,7 +214,7 @@ $$ {#eq-weillbull}
 
 $$
 p(\textcolor[HTML]{A6662D}{\mathbf{y}}_H | \textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T)=\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}) \rightarrow \mathbb{R}:= \inf\{x\in \mathbb{R}, \tau \leq \textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{x}) \}
-$$ {#eq-ch2-21}
+$$ {#eq-ch2-22}
 
 where $\tau \in [0, 1]$ is a set of $N \times H$ quantile probabilities satisfying:
 
@@ -222,7 +226,7 @@ $t=\{1 \ldots H\}$. $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta
 
 $$
 p({y}_t | \textcolor[HTML]{A6662D}{\mathbf{x}}_L, {c}_t)  = \{\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{1}),\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{2}) \ldots \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{N})\}
-$$ {#eq-ch2-23}
+$$ {#eq-ch2-24}
 
 This allows the quantification of predictive uncertainty using a prediction interval $\mathcal{C}=[\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{L}), \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{U})]$, which gives a lower and an upper bound between which the predictions lie; $L$ and $U$ are the lower and upper quantiles.
 
@@ -285,7 +289,7 @@ Therefore the goal of {{< acr SCP >}} is to obtain a prediction interval $\mathr
 
 $$
 \mathrm{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=\{y\in \mathbb{R}: \gamma(\textcolor[HTML]{A6662D}{x_{k+1}}, \textcolor[HTML]{A6662D}{y}) \leq \textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}(\textcolor[HTML]{107591}{\hat{F}}_{k+1})\}
-$$ {#eq-ch2-27}
+$$ {#eq-ch2-28}
 
 where $\textcolor[HTML]{107591}{\hat{F}}_{k+1}(.)$ is the empirical c.d.f of the samples $\gamma_{1:k} \cup \infty $. $\textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}$ denotes the $1-\textcolor[HTML]{8D5DC5}{\alpha}$-quantile. This is equivalent of finding the $p^{th}$ smallest non-conformity score $\varepsilon$ such that
 

@@ -321,6 +321,10 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
         counter[0] += 1
         name = ident(labels[0]) if labels else f"eq-{prefix}-{counter[0]}"
         blocks.append(f"$$\n{row}\n$$ {{#{name}}}")
+    if env.startswith("align") and body.rstrip().endswith("\\\\"):
+        # A trailing \\ makes LaTeX number an empty row; keep the number so that the equations that follow keep theirs.
+        counter[0] += 1
+        blocks.append(f"$$\n\\,\n$$ {{#eq-{prefix}-{counter[0]}}}")
     return "\n\n".join(blocks)
 
 
