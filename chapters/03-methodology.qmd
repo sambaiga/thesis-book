@@ -1,0 +1,571 @@
+# Methodological Foundations for Low-Voltage Net-Load Forecasting {#sec-chap-chapter3}
+
+@sec-chap-back reviewed the foundations of net-load forecasting, the principal modelling approaches reported in the literature, and the datasets commonly used for evaluation. Although the field has grown substantially, spanning statistical, machine-learning, and deep-learning approaches, the review highlighted a persistent methodological challenge: a lack of consistent development and evaluation standards. Differences in benchmark selection, feature-engineering practices, performance metrics, statistical testing procedures, and data-partitioning strategies make it difficult to determine whether reported improvements reflect genuine methodological advances or variations in experimental design.
+
+This chapter addresses that challenge by establishing a methodological foundation for developing and evaluating {{< acr LV first_use=false >}} net-load forecasting systems. The chapter examines how to benchmark forecasting models, select candidate inputs, assess how meteorological variables influence forecasting performance, and how to evaluate probabilistic forecasts. Particular attention is given to weather-dependent net-load behaviour, as distributed {{< acr PV first_use=false >}} generation introduces forecasting challenges that are not adequately addressed by many conventional evaluation practices.
+
+Four methodological contributions are developed. First, benchmarking recommendations are established for model evaluation, covering baseline selection, performance metrics, statistical testing, and data-partitioning strategies. Second, a signal-characterisation and rank-fusion framework is introduced to provide a reproducible methodology for feature selection and lookback-window determination. Third, the influence of meteorological and calendar variables on net-load forecasting performance is investigated through both statistical and empirical analyses. Finally, a composite interval-evaluation metric, the {{< acr CWE first_use=false >}}, is developed and validated as a diagnostic tool for probabilistic forecasting.
+
+Collectively, these contributions provide the methodological and experimental foundation for the forecasting frameworks developed in the remainder of this thesis. The chapter therefore addresses the following research question:
+
+::: highlights
+**RQ1**. How can machine-learning algorithms for net-load forecasting at secondary substations be developed and evaluated, considering the influence of meteorological variables on forecasting accuracy?
+:::
+
+and builds upon the following publication:
+
+::: publist
+1.  **A. Faustine**, N. J. Nunes and L. Pereira, “Efficiency through Simplicity: MLP-based Approach for Net-Load Forecasting with Uncertainty Estimates in Low-Voltage Distribution Networks,” *IEEE Transactions on Power Systems*, doi: 10.1109/TPWRS.2024.3400123.
+:::
+
+This chapter draws only on the exogenous-variable analysis of this publication.
+
+**RQ1** is addressed through three complementary stages. First, the chapter establishes and validates best practices for benchmarking net-load forecasting models. Second, it develops a systematic framework for signal characterisation and feature selection, before investigating the forecasting value of meteorological and calendar variables. Third, it extends the evaluation framework to probabilistic forecasting by developing and validating the {{< acr CWE first_use=false >}} metric.
+
+This chapter operationalises the methodological recommendations in `Twiga` [@faustine2026twiga] (@sec-sec-ch1-contributions), the forecasting framework developed as part of this research. Consequently, we apply these principles consistently throughout the forecasting studies in subsequent chapters, ensuring that methodology and implementation remain closely aligned.
+
+The remainder of the chapter is organised as follows. @sec-sec-chapt-2-net-load-best-practises reviews and formalises best practices for benchmarking net-load forecasting models, covering baselines, performance metrics, statistical testing, and data partitioning. @sec-chap3-feature-characterisation introduces the proposed signal-characterisation and rank-fusion framework for feature selection. The practical implications of these recommendations are then examined through the benchmarking experiments of @sec-chapter3-best-practise-validation and the exogenous-variable study of @sec-chapt3-influnec-exogenous-experiment. Finally, @sec-sec-cwe introduces and validates the {{< acr CWE first_use=false >}} metric before the chapter concludes in @sec-chapter3-conclusion.
+
+## Benchmarking Net-Load Forecasting: Best Practices and Common Pitfalls {#sec-sec-chapt-2-net-load-best-practises}
+
+Researchers have employed various net-load forecasting methods, ranging from traditional statistical approaches to advanced {{< acr ML first_use=false >}} models. Statistical methods, such as {{< acr ARIMA first_use=false >}}, leverage historical data and established patterns to forecast. While offering simplicity, their accuracy can be limited, especially for highly volatile data or data with complex patterns.
+
+{{< acr ML first_use=false >}} forecasting models address these limitations by using pattern-recognition algorithms to analyse complex time series data and make predictions. These models include {{< acr DT first_use=false >}}-based methods like the CATBOOST [@Huang2020; @Aprillia2021], and those based on {{< acr DNN first_use=false >}} [@Juliean2022; @challu2022n].
+
+Despite the significant performance improvements on net-load shown in @sec-back-net-load-approach, comprehensive benchmarking under consistent conditions remains lacking. This lack of consistency and traceability stems from the absence of well-established best practices and benchmark standards in the field [@Haben2021]. Therefore, establishing robust best practices and benchmarking standards becomes imperative to address these limitations and provide a standardised framework for evaluating net-load forecasting algorithms. In a recent study by Hewamalage et al. [@hewamalage_forecast_2022], the authors proposed several recommendations to establish a rigorous forecasting benchmarking approach. These principles include: 1) selecting effective yet straightforward baselines, 2) utilising a diverse range of appropriate metrics, 3) employing suitable statistical tests to ascertain the statistical significance between different forecasting models, and 4) implementing a robust data-splitting methodology for evaluating forecasting algorithms.
+
+### Baselines
+
+Baselines are fundamental in machine learning forecasting, providing a benchmark for evaluating forecast performance. Therefore, it is crucial to compare newly proposed forecasting algorithms against relevant baselines rigorously [@hewamalage_forecast_2022]. For time series with clear seasonal patterns, such as net-load at the {{< acr LV first_use=false >}} substation, use baselines that capture seasonality, such as the naive seasonal baseline [@hewamalage_forecast_2022] or {{< acr MSTL >}} [@bandara2021mstl]. The {{< acr PMA >}} model presented in [@amparore2021forecast] is a baseline for net-load forecasting that exploits the recurrent nature of generation and load demand.
+
+In the like manner, it is expected to compare the performance of {{< acr DNN first_use=false >}} forecasting methods to that of conventional {{< acr ML first_use=false >}} techniques such as {{< acr SVR first_use=false >}} [@kaur_net_2016], decision tree-based methods like {{< acr RFR >}} [@Huang2020], CatBoost, and XGBoost [@tyralis2021boosting], which have demonstrated strong performance on time series forecasting tasks.
+
+However, it is notable that recent net-load forecasting papers, such as those presented in [@Arpogaus2023; @Beichter2022; @zhang2023transformgraph], do not include these benchmark techniques in their evaluations, despite their established efficacy in the field. Instead, they tend to select less adequate alternatives. For instance, recent works by [@Arpogaus2023; @Beichter2022] failed to incorporate appropriate baselines and benchmarked only {{< acr DNN first_use=false >}}-based models. Furthermore, in a recent paper by Zhang etal[@zhang2023transformgraph], non-seasonal {{< acr ARIMA first_use=false >}} models were employed despite their inherent inability to handle seasonal patterns adequately. These examples highlight the prevalent issue of overlooking or misusing baselines in net-load forecasting research.
+
+### Performance Metrics {#sec-ss-metrics}
+
+Net-load forecasting algorithms are commonly evaluated using widely accepted performance metrics. The  ac MAE and  ac MSE quantify the average absolute or squared difference between forecasted and actual net-load values. The {{< acr RMSE >}} is the square root of the {{< acr MSE >}}. Compared with the {{< acr MAE >}}, {{< acr MSE first_use=false >}} penalises large errors more heavily, so it may be more appropriate for net-load forecasting, especially at peak demand. The {{< acr NRMSE >}} and relative {{< acr rMAE >}} are normalised versions of {{< acr RMSE first_use=false >}} and {{< acr MAE first_use=false >}}, respectively. Depending on the practice, the {{< acr NRMSE first_use=false >}} can be normalised using different constants, such as the mean, standard deviation, or installed capacity. Similarly, {{< acr rMAE first_use=false >}} can be calculated in different ways, but the most intuitive approach is to use the {{< acr MAE first_use=false >}} of a naive forecast as a scaling factor.
+
+The {{< acr MAPE >}} and {{< acr SMAPE >}} are used to calculate the average percentage error between the forecasted and actual net-load values. The {{< acr SMAPE first_use=false >}} is similar to the {{< acr MAPE first_use=false >}} but treats overestimation and underestimation equally by using the sum of actual and predicted values as the scaling factor. However, both metrics may be sensitive to outliers and dominated by periods of low net-load, leading to less informative results [@hewamalage_forecast_2022; @Kazmi2023]. Despite these concerns, {{< acr MAPE first_use=false >}} remains a commonly used metric in net-load forecasting, as seen in recent publications such as [@amparore2021forecast; @zhang2023transformgraph; @chu2017net]. A summary of these metrics and respective formulas is provided in @tbl-formula.
+
+| **Metric** | **Formula** | **Metric** | **Formula** |
+|:--|:-:|:--|:-:|
+| {{< acr MAE first_use=false >}} | ${\frac{1}{T}  \sum_{t=1}^{t=T}|\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t}|}$ | {{< acr rMAE first_use=false >}} | $\frac{\sum_{t=1}^{t=T}|\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t}|}{\sum_{t=1}^{t=T}|\textcolor[HTML]{A6662D}{\hat{y}}_t^{\text{naive}}-\textcolor[HTML]{A6662D}{y_t}|}$ |
+| {{< acr MSE first_use=false >}} | $\frac{1}{T} \sum_{t=1}^{t=T}(\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t})^2$ | {{< acr RMSE first_use=false >}} | $\sqrt{ \frac{1}{T} \sum_{t=1}^{t=T}(\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t})^2}$ |
+| {{< acr NRMSE first_use=false >}} | $\frac{1}{N} \sqrt{ \frac{1}{T} \sum_{t=1}^{t=T}(\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t})^2}$ | {{< acr MAPE first_use=false >}} | ${\frac{1}{T} \sum_{t=1}^{t=T}\frac{|\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t}|}{|\textcolor[HTML]{A6662D}{y_t}| }}$ |
+| {{< acr SMAPE first_use=false >}} | ${\frac{1}{T} \sum_{t=1}^{t=T}\frac{2|\textcolor[HTML]{A6662D}{\hat{y}}_t-\textcolor[HTML]{A6662D}{y_t}|}{(|\textcolor[HTML]{A6662D}{y_t}| +  |\textcolor[HTML]{A6662D}{\hat{y}}_t|)}}$ | $\mathrm{NBIAS}$ | ${\frac{1}{T}  \sum_{t=1}^{t=T}\frac{\textcolor[HTML]{A6662D}{\hat{y}}_t -\textcolor[HTML]{A6662D}{y_t}}{\textcolor[HTML]{A6662D}{\hat{y}}_t + \textcolor[HTML]{A6662D}{y_t}}}$ |
+
+: Performance metrics commonly used to evaluate forecasting algorithms. {#tbl-formula tbl-colwidths="[24, 26, 24, 26]"}
+
+In addition to considering forecasting accuracy, it is crucial to account for forecast bias when evaluating a forecasting model. An effective way to assess forecast bias is to analyse the forecasting model’s residuals, which show the disparity between actual values and the forecasted net load. Consistent positive or negative residuals indicate a systematic tendency of the model to overestimate or underestimate the dependent variable, respectively. Conversely, small residuals randomly distributed around zero signify a well-performing model that accurately predicts the target variable.
+
+::: {#fig-scores layout="[[30,30,30]]"}
+![](../figures/chapter-2/residual_sample_.svg){#fig-residual-plot}
+
+![](../figures/chapter-2/QQplot_sample_.svg){#fig-ghi}
+
+![](../figures/chapter-2/NBIAS_with_valley_and_peaks.svg){#fig-nbias-residuals}
+
+A plot used to assess if forecasting residuals follow a normal distribution
+:::
+
+Along with analyzing the forecasting residuals, metrics, such as {{< acr NBIAS >}}, can quantify forecast bias [@chu2017net]. This metric stays between -1 and 1 for each observation, with 0 indicating no bias. However, when summed across all observations, the forecast is perceived as biased towards over-forecasting if the total {{< acr NBIAS first_use=false >}} exceeds 2, indicating a substantial cumulative over-forecasting bias. Likewise, the forecast is considered biased towards under-forecasting if the total {{< acr NBIAS first_use=false >}} falls below -2, indicating a substantial cumulative under-forecasting bias. Thus, while individual normalized biases are within -1 and 1, their total sum can provide insight into the overall forecasting bias compared to thresholds 2 or -2. @fig-nbias-residuals shows a strong linear relationship between {{< acr NBIAS first_use=false >}} and forecasting residuals, demonstrating the metric’s effectiveness in quantifying forecast bias.
+
+### Statistical Testing {#sec-sec-statistical-test}
+
+Performance metrics provide a means of ranking forecasting methods but do not indicate whether observed differences are statistically meaningful. Consequently, statistical hypothesis testing is required to determine whether differences in forecasting performance reflect genuine differences in predictive ability rather than random variation.
+
+Forecast comparison is commonly performed using the {{< acr DM >}} and {{< acr GW >}} tests [@petropoulos_forecasting_2022]. The {{< acr DM first_use=false >}} test evaluates the null hypothesis of equal predictive accuracy between two forecasting methods using the loss-differential series
+
+$$
+\Delta_{d,h}^{1,2}
+=
+\textcolor[HTML]{107591}{\mathcal{L}}
+(
+\epsilon_{d,h}^{1}
+)
+-
+\textcolor[HTML]{107591}{\mathcal{L}}
+(
+\epsilon_{d,h}^{2}
+),
+$$ {#eq-ch3-1}
+
+where $\epsilon_{d,h}^{k}$ denotes the prediction error of model $k$ for day $d$ and hour $h$, and $\textcolor[HTML]{107591}{\mathcal{L}}(\cdot)$ is a forecasting loss function. The test is independent of the specific loss employed and therefore applies to both deterministic and probabilistic forecasting measures, including {{< acr MAE first_use=false >}}, {{< acr MSE first_use=false >}}, {{< acr CRPS first_use=false >}}, pinball loss, and interval scores. Because multi-step forecasting typically produces serially correlated loss differentials, we need a heteroscedasticity- and autocorrelation-consistent variance estimator. Throughout this thesis, we use a Bartlett-kernel estimator. The {{< acr GW first_use=false >}} test [@giacomini2006tests] addresses a limitation of the {{< acr DM first_use=false >}} framework by evaluating conditional predictive ability. In particular, it remains valid when competing forecasting models are estimated using the same dataset, including cases where one model is nested within another. Such comparisons frequently arise when evaluating a proposed method against simplified variants of the same architecture.
+
+Both the {{< acr DM first_use=false >}} and {{< acr GW first_use=false >}} procedures are inherently pairwise. While adequate when two forecasting models are compared, pairwise testing becomes increasingly difficult to interpret as the number of candidate models grows. In the presence of multiple competing forecasts, repeated pairwise comparisons introduce a multiple-testing problem and may produce contradictory conclusions. To address this issue, Hansen et al. [@hansen2011model] proposed the {{< acr MCS >}} procedure. Rather than evaluating models in isolation, the {{< acr MCS first_use=false >}} iteratively tests the null hypothesis that a set of competing forecasts have equal predictive ability and sequentially removes the worst-performing model whenever the null is rejected. The procedure terminates once no statistically significant differences remain, yielding a confidence set of models whose predictive performance cannot be distinguished at the chosen significance level. Accordingly, we report the {{< acr MCS first_use=false >}} alongside pairwise significance tests whenever we evaluate more than two forecasting methods.
+
+Although the preceding procedures quantify differences in forecasting accuracy, they do not assess probabilistic calibration. Forecast accuracy and calibration are distinct properties of a forecasting model, and strong performance with respect to one does not guarantee satisfactory performance with respect to the other. We therefore evaluated separately using the {{< acr KPT >}} [@kupiec1995techniques]. The test examines the null hypothesis that the empirical exceedance rate of a nominal $(1-\textcolor[HTML]{8D5DC5}{\alpha})$ prediction interval is equal to $\textcolor[HTML]{8D5DC5}{\alpha}$. Rejection of the null hypothesis indicates that the observed coverage differs significantly from the nominal level: over-coverage when the exceedance rate is lower than $\textcolor[HTML]{8D5DC5}{\alpha}$ and under-coverage when it is higher.
+
+Accordingly, this thesis compares models using two complementary forms of statistical evidence. Differences in forecasting performance are assessed using the {{< acr DM first_use=false >}}, {{< acr GW first_use=false >}}, and {{< acr MCS first_use=false >}} procedures, while probabilistic calibration is evaluated using the {{< acr KPT first_use=false >}}. Together, these tests provide a statistically rigorous assessment of both predictive accuracy and interval reliability.
+
+### Data Partitioning {#sec-sec2-data-partition}
+
+In machine learning, splitting data into training and test sets to assess model performance is standard practice. While this works well for most tasks, standard cross-validation or random splitting can be detrimental to time series forecasting. These methods disrupt temporal order and overlook special days, yielding unreliable performance estimates [@Cerqueira2020]. Therefore, methods like rolling-origin evaluation (backtesting cross-validation) are more suitable. These simulate real-world forecasting scenarios by accounting for temporal dependencies in the data [@hewamalage_forecast_2022; @Cerqueira2020; @Hansika2022].
+
+The back-testing cross-validation approach trains the model on the entire historical dataset with a fixed-size window that grows as we move forward in the time series. At each step, the model is tested on a fixed future window corresponding to the periods immediately after the training set ends. This ensures that the model never sees future data during training, preserving temporal order [@Cerqueira2020; @Hansika2022].
+
+::: {#fig-backtesting layout="[[45,45]]"}
+![Expanding](../figures/chapter-2/backtesting_figure.svg){#fig-uk-pv-gencorr}
+
+![Rolling](../figures/chapter-2/backtesting_figurerolling.svg){#fig-epvd-pv-gencorr}
+
+Different types of back-testing schemes.
+:::
+
+There are two main ways to conduct back-testing cross-validation for comparing time-series forecasting approaches: expanding window setup and rolling window setup [@Hansika2022] as illustrated in @fig-backtesting.
+
+In expanding window setup, the model is trained on an increasingly larger window of past data at each time step. The test set remains fixed and is used to evaluate the model’s performance on data it has not seen before. This setup is useful for assessing the model’s performance as the number of available data increases over time, which usually happens in real-world applications [@Hansika2022; @hewamalage_forecast_2022; @Cerqueira2020; @Hansika2022]
+
+On the other hand, the rolling window setup trains the model on a fixed-size window of past data, and the holdout set is updated at each time step. This means that the model is trained on a different dataset, but with the same length, at each time step and is also tested on data it has not seen before [@Hansika2022; @hewamalage_forecast_2022; @Cerqueira2020; @Hansika2022]. This setup is useful for evaluating the model’s performance in a real-world scenario where data is constantly being updated and the distribution changes often. It is also useful when it is not feasible to track all historical data.
+
+Despite the importance of cross-validation techniques such as back-testing, there remains a tendency among researchers in net-load forecasting to rely on conventional train-test splits for model evaluation [@zhang2023transformgraph; @Arpogaus2023]. However, this approach may be inadequate because splitting time series data into train and test sets can disrupt temporal order, while date-based splits may overlook the influence of special days. Furthermore, a study by Lago [@lago2021forecasting] recommends that the test dataset span at least one year to derive meaningful and reliable results in net-load forecasting. Thus, researchers must recognise the limitations of conventional train-test splits and adopt more appropriate cross-validation techniques to ensure an accurate and robust evaluation of net-load forecasting models.
+
+### Scope of These Recommendations {#sec-sec-ch3-scope}
+
+
+
+The recommendations presented in this chapter are derived from two {{< acr LV first_use=false >}} substation datasets, {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}}, and should therefore be interpreted within the context of their shared characteristics. Both networks are strongly influenced by behind-the-meter {{< acr PV first_use=false >}} generation, contain little or no small-scale wind generation, and represent a relatively narrow range of European climatic and building conditions.
+
+These characteristics bound the interpretation of several empirical findings. In particular, the result of @sec-chapt3-influnec-exogenous-experiment, which identifies {{< acr Ghi first_use=false >}} as a stronger predictor of net-load than {{< acr Temp >}}, reflects the high {{< acr PV first_use=false >}} penetration of the studied networks rather than a universal property of {{< acr LV first_use=false >}} forecasting. In networks dominated by electric heating or cooling, temperature would be expected to exert a greater influence, consistent with findings from higher-voltage load-forecasting studies [@Haben2021]. In networks dominated by {{< acr EV first_use=false >}} charging, calendar and behavioural drivers may likewise outweigh meteorological variables. Similarly, the distortion of percentage-based error metrics during the duck-curve period is specific to solar-driven net-load and may not generalise to networks dominated by other energy resources. Extending the exogenous-variable analysis to wind-, {{< acr EV first_use=false >}}-, and heating-dominated networks is therefore identified as future work in @sec-chap-conclusion.
+
+By contrast, the recommendations on baseline selection, performance metrics, statistical testing, and data-partitioning procedures are methodological and are not expected to depend strongly on the underlying generation mix. Consequently, interpret the empirical rankings reported throughout this thesis in the context of the evaluated datasets, while the methodological recommendations are intended to be broadly applicable.
+
+## A Rank-Fusion Framework for Feature Characterisation and Selection {#sec-chap3-feature-characterisation}
+
+Time-series forecasting models for power systems typically rely on three classes of inputs: autoregressive terms, calendar variables, and exogenous variables. Determining which candidates to retain remains challenging, as relevance measures often disagree on variable importance, and lookback windows $L$ and lag structures are often selected using heuristic rules.
+
+This section introduces a dataset-agnostic framework that addresses both problems and is subsequently applied throughout this thesis (@sec-chap-chapter-5, @sec-chap-multi-target and @sec-chap-conformal). The framework comprises two components: a signal-characterisation procedure used to derive input windows and lag candidates from the statistical structure of the series, and a rank-fusion procedure that combines multiple relevance measures into a single consensus ranking.
+
+### Signal Characterisation {#sec-chap3-signal-characterisation}
+
+Rather than specifying input windows and lag candidates a priori, the proposed framework derives them from the target series’ statistical properties. The procedure combines stationarity assessment with seasonal-period detection. Stationarity is evaluated using the Augmented Dickey-Fuller test [@Dickey1979], which tests for a unit root against trend-stationarity, and the {{< acr KPSS >}} test [@Kwiatkowski1992], which tests for stationarity against a unit-root alternative. Using both tests together reduces dependence on a single test’s null hypothesis. When a series fails to reject the null hypothesis in both tests, their agreement or disagreement provides diagnostic insight into borderline cases that a single test might misclassify.
+
+Seasonal structure is identified from the {{< acr ACF >}} and {{< acr PACF >}} of the target series, differenced if required for stationarity, rather than assumed in advance. The shortest statistically significant seasonal peak defines the model’s input window $L$, as it represents the minimum span over which short-term dynamics repeat. We retain longer detected peaks as candidate autoregressive lag features, but do not include them in a longer input window. This approach prevents redundant lag variables while preserving longer-range seasonal dependencies, such as weekly cycles alongside daily ones, that a short input window might otherwise omit. @fig-ch3-acf-lookback shows this on {{< acr MLVS-PT first_use=false >}}: the shortest peak (48 samples, one day) sets the input window, while longer peaks (96 and 144 samples, two and three days) serve as lag-feature candidates.
+
+![Autocorrelation of net load on {{< acr MLVS-PT first_use=false >}}, showing the {{< acr ACF first_use=false >}}-derived separation between input-window selection and lag-feature selection. The shortest detected seasonal peak (48 samples, one day) is used to define the model input window, whereas the longer peaks (96 and 144 samples, corresponding to two and three days) are retained as candidate lag features.](../figures/chapter-3/fig_ch3_acf_lookback_split.svg){#fig-ch3-acf-lookback width="75%"}
+
+### Rank-Fusion Feature Selection {#sec-chap3-rank-fusion}
+
+Each candidate feature is evaluated using an ensemble of six relevance measures chosen to capture complementary notions of dependence: Spearman rank correlation, ANOVA F-score, mutual information, $\xi$-correlation [@Chatterjee2020], predictive power score ^[<https://github.com/8080labs/ppscore>], and random-forest feature importance [@Breiman2001]. Together, these measures capture monotonic, non-linear, directional, and interaction-based relationships while reducing reliance on any single modelling assumption.
+
+Candidates are excluded prior to ranking only if they fail all available significance tests (ANOVA $p>0.05$, where applicable), rather than being eliminated based on a single test. This procedure ensures that candidates favoured by at least one measure are retained for consideration in the fused ranking.
+
+No single measure in this list is universally appropriate. For example, a rank-based measure such as Spearman correlation fails to detect purely non-monotonic relationships that $\xi$-correlation or mutual information can identify. A measure based on linear group separation, such as {{< acr ANOVA >}}, does not capture the asymmetric, directional relevance that predictive-power measures are designed to assess. Furthermore, measures relying on out-of-sample prediction (such as pps or random forest importance) may yield results that differ from those based on in-sample statistical association (such as correlation or mutual information), particularly when a candidate variable is relevant but redundant with information already present in the model. @fig-ch3-dss-eu-disagreement provides a concrete example: the six measures disagree on whether {{< acr Ghi first_use=false >}} or {{< acr Temp first_use=false >}} is more relevant to reactive power on {{< acr DSS-EU first_use=false >}}, with only the {{< acr ANOVA first_use=false >}} F-score favouring {{< acr Temp first_use=false >}}.
+
+Rather than picking one measure and accepting its blind spot, or averaging raw scores on incomparable scales, this thesis follows the rank-aggregation literature [@Dwork2001; @Kolde2012] and combines each measure’s ranking of the candidates via the Borda count. Rank aggregation of this kind has been shown to approximate the Kemeny-optimal consensus ordering (the ordering minimising total pairwise disagreement with the input rankings) at low computational cost [@Dwork2001], and to be more robust to noise or an idiosyncratic individual ranking than any single ranker, a property established for combining heterogeneous statistical rankings in the meta-analysis literature [@Kolde2012]. For a candidate variable $x_j$, the fused score is
+
+$$
+B(x_j)
+=
+\sum_{m=1}^{M}
+r_m(x_j),
+$$ {#eq-borda}
+
+where $r_m(x_j)$ denotes the rank assigned to $x_j$ by relevance measure $m$, and $M$ is the total number of measures considered ($M=6$ above). Candidates are ordered by ascending $B(x_j)$, with a lower score indicating stronger consensus across measures that a candidate is relevant. Because the fused score is based on ranks rather than raw statistics, it remains meaningful even when the constituent measures have incomparable units or scales, and a single measure’s disagreement with the majority (as in @fig-ch3-dss-eu-disagreement) is outvoted rather than left unresolved.
+
+![Scores of {{< acr Ghi first_use=false >}} and {{< acr Temp first_use=false >}} for reactive power on {{< acr DSS-EU first_use=false >}} under each constituent metric, scaled by the larger of the two. The {{< acr ANOVA first_use=false >}} F-score alone prefers {{< acr Temp first_use=false >}}, whereas the other four informative metrics prefer {{< acr Ghi first_use=false >}} (the predictive power score is zero for both). The fused Borda score follows the four-to-one majority and retains {{< acr Ghi first_use=false >}} as the preferred variable.](../figures/chapter-3/fig_ch3_dss_eu_metric_disagreement.svg){#fig-ch3-dss-eu-disagreement width="55%"}
+
+A standard Borda count implicitly treats all measures as equally informative and independent. In practice, however, some measures may produce highly correlated rankings. To reduce this redundancy, the framework optionally employs a diversity-weighted variant in which each measure is weighted according to its dissimilarity from the remainder of the ensemble.
+
+To address this over-representation, the framework incorporates a diversity-weighted variant. In this approach, we weight each measure’s contribution to $B(x_j)$ by its dissimilarity to all other measures, calculated as 1 minus the mean absolute Spearman rank correlation, with a minimum threshold of 0.05 to ensure no measure is entirely excluded. Consequently, a group of correlated measures cannot collectively outweigh a single measure that provides independent information. Additionally, a geometric-mean rank aggregation is available as an alternative to the arithmetic Borda sum. This method penalises candidates that perform well on only one measure, rather than consistently across the ensemble.
+
+The resulting framework provides a reproducible and dataset-agnostic approach to input selection that replaces fixed heuristics with statistically grounded procedures. By deriving lookback structures from the signal itself and combining multiple relevance measures through rank aggregation, it establishes a consistent feature-selection methodology that is applied throughout the remainder of this thesis.
+
+## Best-practices Validation Experiment {#sec-chapter3-best-practise-validation}
+
+The primary goal of this experiment is to evaluate and validate the applicability of the best practices presented in @sec-sec-chapt-2-net-load-best-practises for {{< acr LV first_use=false >}} net-load forecasting. This experiment aims to show the effectiveness of these practices by demonstrating the advantages of implementing them and the potential drawbacks of neglecting them.
+
+To achieve this objective, we conduct three sets of experiments. The first investigates how different performance metrics align with net-load forecasting, focusing on two extreme cases: peak net-load and shallow net-load scenarios near zero (duck-curve phenomena). The second experiment assesses how different metrics rank algorithms, considering overall average performance and seasonal variations. This experiment further highlights the importance of rigorous statistical testing to compare models’ performance. The final experiment compares two data-splitting methods: train-test split and backtesting cross-validation.
+
+### How the different performance metrics are aligned with the net-load forecasting {#sec-sec-metric-alignment}
+
+
+
+We begin by assessing the suitability of the metrics introduced in @sec-ss-metrics for evaluating net-load forecasting, focusing on critical aspects such as peak demands and very low net-load close to zero. In this case, we train a CatBoost model using best practices on the {{< acr MLVS-PT first_use=false >}} dataset. The following performance metrics are considered for evaluation: {{< acr MAPE first_use=false >}}, {{< acr SMAPE first_use=false >}}, {{< acr NRMSE first_use=false >}}, {{< acr MAE first_use=false >}}
+
+Our findings show that {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}}, as illustrated in @fig-mae and @fig-nrmse, consistently penalise errors in both peak and duck-curve cases. These metrics efficiently and reliably indicate forecast accuracy across scenarios. In contrast, the {{< acr MAPE first_use=false >}} metrics are biased toward situations where net-load approaches zero, particularly in duck-curve scenarios. This bias makes them less effective in quantifying forecast errors during peak demand periods, when net-load values naturally reach higher levels.
+
+::: {#fig-peaks-valley layout="[[45,45],[45,45]]"}
+![{{< acr MAE first_use=false >}}](../figures/chapter-3/PT_mae_with_valley_and_peaks.svg){#fig-mae}
+
+![{{< acr NRMSE first_use=false >}}](../figures/chapter-3/PT_nrmse_with_valley_and_peaks.svg){#fig-nrmse}
+
+![{{< acr MAPE first_use=false >}}](../figures/chapter-3/PT_mape_with_valley_and_peaks.svg){#fig-mape}
+
+![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/PT_smape_with_valley_and_peaks.svg){#fig-smape}
+
+Metric comparison of two forecasting scenarios: peak demands and highest generation on the MLVS-PT dataset.
+:::
+
+This observation aligns with previous research by Kazmi et al. [@Kazmi2023], which emphasised the non-symmetrical penalty structure of these metrics, making them less reliable near zero. Therefore, compared with {{< acr MAPE first_use=false >}}, {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}} better capture errors across diverse scenarios, providing a more comprehensive evaluation of forecasting performance. This makes them well-suited for net-load forecasting, where peak and duck curve values can fluctuate significantly.
+
+### Net-load forecasting benchmarks {#sec-chapt3-benchmark}
+
+We then compared eight well-established and advanced forecasting models: a simple baseline model, three statistical models, three traditional machine learning models, and four {{< acr DNN first_use=false >}} models. The baseline model was {{< acr S-Naive >}} [@hewamalage_forecast_2022]. The statistical models include {{< acr ARIMA first_use=false >}} and {{< acr MSTL first_use=false >}} [@bandara2021mstl]. We used the StatsForecast^[https://www.nixtla.io/] implementation for the baseline and statistical models. The Auto{{< acr ARIMA first_use=false >}} implementation in StatsForecast for seasonal {{< acr ARIMA first_use=false >}} automatically selects the optimal {{< acr ARIMA first_use=false >}} model based on an information criterion.
+
+Additionally, the study considered three conventional machine learning models: {{< acr L-REG >}}, {{< acr RF >}} [@Huang2020], and {{< acr CAT >}} [@dorogush2018catboost]. The four state-of-the-art {{< acr DNN first_use=false >}}-based forecasting models considered in this study are: {{< acr NBEATS first_use=false >}} [@oreshkin2019n], {{< acr NHITS first_use=false >}} [@challu2022n], {{< acr LSTM first_use=false >}}, and {{< acr TFT first_use=false >}} [@LIM20211748]. {{< acr NBEATS first_use=false >}} and {{< acr NHITS first_use=false >}} are simple {{< acr MLP first_use=false >}}-based architectures with competitive performance at lower computational costs. {{< acr LSTM first_use=false >}} has become the standard {{< acr DNN first_use=false >}} architecture for power demand forecasting [@Razavi2020], while {{< acr TFT first_use=false >}} is a powerful forecasting model that combines the strengths of both {{< acr LSTM first_use=false >}} and Transformers.
+
+For the conventional machine learning and deep neural network models, we utilised the darts package^[https://unit8co.github.io/darts/]. This Python library offers a comprehensive set of tools that streamline forecasting and simplify the implementation of both traditional and deep learning-based forecasting models. Hyperparameters for each model were fine-tuned to optimise their forecasting performance.
+
+The experiment utilised backtesting cross-validation with an expanding window strategy, as outlined in @sec-sec-chapt-2-net-load-best-practises. Specifically, the initial historical period spanned at least 12 months, followed by a fixed future window of 4 months. We then incrementally extended the sliding window by one month for each step in the time series. For the {{< acr DNN first_use=false >}}-based model, the validation set was set to 20% of the training data
+
+The results in @tbl-baseline-results-table show a consistent trend among the metrics, with {{< acr LSTM first_use=false >}}, {{< acr NHITS first_use=false >}}, and {{< acr NBEATS first_use=false >}} consistently ranking as the top three models regarding {{< acr MAE first_use=false >}}, {{< acr MAPE first_use=false >}}, and {{< acr SMAPE first_use=false >}}. The {{< acr RNN first_use=false >}} has the best overall performance. However, the results differ for the {{< acr NBIAS first_use=false >}} metric, with {{< acr TFT first_use=false >}}, {{< acr NHITS first_use=false >}}, and {{< acr NBEATS first_use=false >}} ranked as the top three models, demonstrating a commendable balance between under- and over-forecasting.
+
+|  | NRMSE | MAE | MAPE | SMAPE | NBIAS |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Model |  |  |  |  |  |
+| {{< acr LSTM first_use=false >}} | 0.062 | 4.412 | 0.142 | 0.149 | 2.194 |
+| {{< acr NBEATS first_use=false >}} | 0.070 | 5.022 | 0.159 | blue0.164 | 1.316 |
+| {{< acr NHITS first_use=false >}} | 0.070 | blue4.928 | 0.158 | green0.165 | 1.809 |
+| {{< acr TFT first_use=false >}} | 0.074 | 5.211 | 0.166 | 0.169 | 0.388 |
+| {{< acr CAT first_use=false >}} | 0.072 | 5.071 | 0.164 | 0.178 | 2.782 |
+| {{< acr RF first_use=false >}} | 0.074 | 5.167 | 0.165 | 0.179 | 2.659 |
+| {{< acr L-REG first_use=false >}} | 0.089 | 6.472 | 0.199 | 0.208 | 1.891 |
+| {{< acr ARIMA first_use=false >}} | 0.102 | 7.244 | 0.221 | 0.233 | 2.210 |
+| {{< acr MSTL first_use=false >}} | 0.105 | 7.333 | 0.233 | 0.240 | 2.754 |
+| {{< acr S-Naive first_use=false >}} | 0.108 | 7.552 | 0.236 | 0.251 | 2.256 |
+
+: Net-load forecasting results. {#tbl-baseline-results-table tbl-colwidths="[13, 13, 23, 13, 26, 13]"}
+
+Crucially, the results in @tbl-baseline-results-table show only overall averages, which can mask significant seasonal variation. To better understand how different metrics rank models across seasons, we conducted a granular seasonal analysis. This in-depth examination sought to reveal patterns and trends that overall averages might obscure, as illustrated in @fig-scores-season.
+
+The results in @fig-mae-score show that all models consistently achieved their lowest {{< acr MAE first_use=false >}} scores in summer and autumn, while exhibiting higher scores during winter and spring. Interestingly, this trend contrasts with the {{< acr MAPE first_use=false >}} and {{< acr SMAPE first_use=false >}} results, as shown in @fig-smape-score and @fig-mape-score. For {{< acr MAPE first_use=false >}} (ref @fig-mape-score), the lowest scores occurred in autumn and winter, while the highest occurred in summer and spring.
+
+::: {#fig-scores-season layout="[[30,30,30]]"}
+![{{< acr MAE first_use=false >}}](../figures/chapter-3/Season_MAE.svg){#fig-mae-score}
+
+![{{< acr MAPE first_use=false >}}](../figures/chapter-3/Season_MAPE.svg){#fig-mape-score}
+
+![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/Season_SMAPE.svg){#fig-smape-score}
+
+Forecasting results across seasons of the year. This figure depicts the seasonal variation of forecasting performance, revealing how different metrics capture seasonal patterns with varying strengths and weaknesses.
+:::
+
+One potential explanation for this discrepancy lies in the inherent characteristics of the {{< acr MAPE first_use=false >}} metric. As noted previously, {{< acr MAPE first_use=false >}} is highly sensitive to over-generation, penalising even minor errors disproportionately when net-load values approach zero. This sensitivity becomes more pronounced when net-load values are typically lower during summer. Consequently, minor errors can significantly impact {{< acr MAPE first_use=false >}} scores, resulting in higher values during the summer months. Conversely, during winter seasons with significantly higher net-load values, {{< acr MAPE first_use=false >}} may not effectively capture errors associated with these higher demands, leading to lower {{< acr MAPE first_use=false >}} scores.
+
+These findings emphasise the importance of accounting for seasonal variation when selecting a performance metric. Relying solely on overall averages for net-load forecasting may lead to misleading results. The sensitivity of {{< acr MAPE first_use=false >}} ’s sensitivity to low net-load values makes it less suitable for capturing errors during peak demand, potentially leading to misinformed decisions. In contrast, {{< acr MAE first_use=false >}} performs consistently well across seasons, focuses on absolute error magnitude, and proves a more reliable metric for net-load forecasting.
+
+Finally, while net-load forecasting performance metrics rank methods efficiently, they don’t reveal whether those differences are statistically significant. To address this limitation, we used the {{< acr DM first_use=false >}} statistical tests with the $\textcolor[HTML]{107591}{\mathcal{L}}1$ norm (absolute error) as presented in @sec-sec-statistical-test.
+
+We present the results of this analysis as a heatmap in @fig-dm-expanding, which illustrates the range of obtained $p$-values. White cells indicate statistically significant differences (lower p-values), with the model on the x-axis performing better than the model on the y-axis.
+
+![Diebold-Mariano test of equal predictive accuracy on the {{< acr MLVS-PT first_use=false >}} dataset, using the absolute-error loss differential. Each cell reports the $p$-value for the null hypothesis that the model on the horizontal axis and the model on the vertical axis forecast equally well; lighter cells indicate smaller $p$-values, so a light cell means the horizontal-axis model is significantly better than the vertical-axis model. The diagonal is undefined. Note that the matrix is not symmetric in interpretation: a light cell at $(i,j)$ and a dark cell at $(j,i)$ together indicate that model $i$ dominates model $j$.](../figures/chapter-3/DM_test_model.svg){#fig-dm-expanding width="50%"}
+
+The analysis in @fig-dm-expanding shows that the {{< acr DNN first_use=false >}}-based models outperform all other benchmark models. Furthermore, the results show that conventional machine learning models, including RF, CAT, and LREG, statistically outperform the statistical models. These results emphasise the potential of {{< acr DNN first_use=false >}}-based and machine-learning approaches to enhance net-load forecasting. They also emphasise the importance of considering statistical significance when evaluating forecasting methods. While performance metrics offer initial insights, statistical tests provide a rigorous assessment of whether observed differences are due to chance or reflect genuine superiority.
+
+### Data Splitting: Backtesting vs. Standard Train-Test Split
+
+This experiment compares different data partitioning techniques for net-load forecasting. Specifically, we examine the trade-offs between two prominent techniques: back-testing cross-validation and the standard train-test split. For the back-testing cross-validation approach, we employ 10-fold back-testing cross-validation with two windowing strategies: expanding window and rolling window. In the expanding window strategy, we set the initial historical period to at least 12 months and the fixed future time window to 6 months. As we progress through the time series, the sliding window expands by three months.
+
+Similarly, in the rolling window strategy, we use a fixed 12-month window. This approach differs from the expanding window strategy, as the window size remains constant throughout the analysis. For the train-test split technique, we first train the models on data from June 2018 to October 2020. The models are then tested in two separate windows: Train-test 1, which spans from November 2020 to April 2021, and Train-test 2, which spans from May 2021 to October 2021.
+
+::: {#fig-data-spiliting layout="[[45,45]]"}
+![](../figures/chapter-3/D-type_MAE.svg){#fig-train-test-mae}
+
+![](../figures/chapter-3/D-type_SMAPE.svg){#fig-train-test-smape}
+
+Forecasting results with different data splitting methods. (a) MAE score for different data splitting methods. (b) SMAPE score for different data splitting methods.
+:::
+
+The comparison of data-splitting methods is shown in @fig-data-spiliting, offering insights into model performance under different splitting approaches. For example, when using the train-test split method with a test window from November 2020 to April 2021 (Test One), the RNN model performed best, with a {{< acr MAE first_use=false >}} of 5.458.
+
+However, a contrasting scenario emerged when considering a different test window, spanning from May 2021 to October 2021 (referred to as Train-test-two. In this case, the {{< acr NHITS first_use=false >}} and {{< acr CAT first_use=false >}} models performed best, yielding {{< acr MAE first_use=false >}} below 3.7. Surprisingly, the statistical and conventional machine learning models outperformed the individual {{< acr DNN first_use=false >}} models, except for {{< acr NHITS first_use=false >}}. This discrepancy emphasises how the chosen data-splitting approach shapes conclusions about model performance.
+
+Conversely, both expanding and rolling backtesting cross-validation techniques consistently showed that the {{< acr DNN first_use=false >}} models outperformed the statistical and conventional machine learning models, as discussed in @sec-chapt3-benchmark. Overall, our findings emphasise the significance of carefully selecting an appropriate data-splitting strategy when evaluating net-loading forecasting models. Researchers should note that different test windows can yield divergent results, potentially altering conclusions. Cross-validation techniques, such as back-testing, offer a robust alternative by enabling evaluation across multiple periods and improving the reliability of model performance assessments.
+
+## Influence of Exogenous Variables on Net-Load Forecasting {#sec-chapt3-influnec-exogenous-experiment}
+
+
+
+Exogenous variables are among the most widely used inputs in short-term net-load forecasting because weather conditions and human behaviour strongly influence both electricity demand and distributed generation [@haben_review_2021]. Variables such as temperature, solar irradiance, and wind speed are therefore commonly incorporated into forecasting models [@Gross1987; @HONG2016914; @HONG20191389; @YANG2022112348]. However, the forecasting value of these variables remains highly context-dependent, and previous studies have reported conflicting conclusions about their relative importance.
+
+In addition to meteorological variables, calendar features such as hour-of-day, day-of-week, and season are routinely employed to represent recurring behavioural and seasonal patterns in electricity consumption and generation. These variables are typically encoded using sine and cosine transformations to preserve their cyclical structure.
+
+This thesis selects exogenous variables, calendar features, and lookback windows using the rank-fusion and signal-characterisation framework introduced in @sec-chap3-feature-characterisation. This section has two objectives: first, to characterise the relative importance of meteorological and calendar variables for net-load forecasting; and Second, to apply the proposed rank-fusion framework to identify the final feature set used in the forecasting experiments presented in subsequent chapters.
+
+### Rank-Fusion Analysis of Exogenous Variables
+
+The proposed framework evaluates candidate variables using an ensemble of relevance measures, including Pearson correlation, $\xi$-correlation, predictive power score, mutual information, random-forest importance, and the ANOVA F-score. The objective is not to identify a single "best" measure, but rather to determine whether a consensus emerges across multiple definitions of relevance.
+
+#### Meteorological variables {#sec-chap3-meter-analysis}
+
+The meteorological-variable rankings are summarised in @fig-pt-net-load-corr-pps and @fig-uk-net-load-corr-pps.
+
+::: {#fig-pt-net-load-corr-pps layout="[[95],[95],[95]]"}
+![p-corr](../figures/chapter-3/PT_net_load_corr_meter.svg){#fig-pt-net-load-corr}
+
+![$\xi$-corr](../figures/chapter-3/PT_net_load_xicor_meter.svg){#fig-pt-net-load-xi}
+
+![pps](../figures/chapter-3/PT_net_load_ppscore_meter.svg){#fig-pt-net-load-pps}
+
+Pearson correlation coefficient (p-corr), $\xi$ correlation coefficient ($\xi$-corr), and predictive power score (*ppscore*) for various meteorological variables related to net load in the MLVS-PT dataset.
+:::
+
+::: {#fig-uk-net-load-corr-pps layout="[[45,45],[45,45]]"}
+![p-corr](../figures/chapter-3/UK_net_load_corr_meter.svg){#fig-uk-net-load-corr}
+
+![$\xi$-corr](../figures/chapter-3/UK_net_load_xicor_meter.svg){#fig-uk-net-load-xi}
+
+![$\xi$-corr](../figures/chapter-3/UK_pv_xicor_meter.svg){#fig-uk-pv-xi}
+
+![pps](../figures/chapter-3/UK_net_load_ppscore_meter.svg){#fig-uk-net-load-pps}
+
+Pearson correlation coefficient (p-corr), $\xi$ correlation coefficient ($\xi$-corr), and predictive power score (pps) for various meteorological variables relative to net load in the SPS-UK dataset.
+:::
+
+revealing strong negative correlations (around -0.7) between net-load and solar radiation variables ({{< acr Ghi first_use=false >}}, {{< acr Egbh >}}, and {{< acr Dni >}}) in the {{< acr MLVS-PT first_use=false >}} dataset and {{< acr Ghi first_use=false >}} in the {{< acr SPS-UK first_use=false >}} dataset. These findings indicate that higher solar radiation levels are linked to lower net-loads. This phenomenon likely reflects increased {{< acr PV first_use=false >}} power generation offsetting grid load demand. This finding aligns with the observed positive correlation between {{< acr Ghi first_use=false >}} and {{< acr PV first_use=false >}} generation (0.9) in @fig-uk-pv-xi, highlighting the close association between solar radiation and {{< acr PV first_use=false >}} output.
+
+The $\xi$-correlation coefficient ($\xi$-corr) provides further insights. @fig-pt-net-load-xi and @fig-uk-net-load-xi show strong $\xi$-corr values (around 0.6) between solar radiation variables (particularly {{< acr Ghi first_use=false >}}, {{< acr Egbh first_use=false >}}, and {{< acr Dni first_use=false >}}) and net-load, indicating a potential functional relationship. This suggests a more complex interplay between these variables than a simple linear correlation.
+
+In contrast, {{< acr Temp first_use=false >}} exhibits moderate correlation and lower $\xi$-correlation values with net load, suggesting a weaker relationship (@fig-pt-net-load-corr, @fig-uk-net-load-corr, @fig-pt-net-load-xi and @fig-uk-net-load-xi). This finding is further supported by the predictive power scores (pps) in @fig-pt-net-load-pps and @fig-uk-net-load-pps. Solar radiation variables, particularly {{< acr Ghi first_use=false >}} and {{< acr Egbh first_use=false >}}, have higher pps (around 0.2) than temperature. This indicates a stronger influence of solar radiation on net-load prediction.
+
+The observed pps values remain generally low (below or equal to 0.2). This suggests that individual solar radiation variables, in isolation, lack strong predictive power for net-load. This is likely because human behaviour patterns also influence net-load.
+
+#### Calendar-features 
+
+We analyse how these features relate to net-load. Specifically, we extract the following calendar features: HOUR, DAY OF WEEK (DAY), DAY OF MONTH (DAYMTH), WEEKDAY, WEEKEND, SATURDAY, SUNDAY, WEEK, DAYOFEAR (DAYEAR), YEAR, MONTH, Season, and Session. Session is a variable that is 1 during the day and 0 at night.
+
+::: {#fig-net-load-corr-pps-time layout="[[45,45],[45,45]]"}
+![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_time.svg){#fig-pt-net-load-corr-time}
+
+![{{< acr MLVS-PT first_use=false >}} pps](../figures/chapter-3/PT_net_load_ppscore_time.svg){#fig-pt-net-load-pps-time}
+
+![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_time.svg){#fig-uk-net-load-corr-time}
+
+![{{< acr SPS-UK first_use=false >}} pps](../figures/chapter-3/UK_net_load_ppscore_time.svg){#fig-uk-net-load-pps-time}
+
+Correlation coefficients (corr) and predictive power scores ( extitppscore) of different calendar features. (a) MLVS-PT Net-Load correlation (b) MLVS-PT Net-Load predictive power scores. (c) SPS-UK Net-Load correlation (d) SPS-UK Net-Load predictive power scores.
+:::
+
+As shown in @fig-net-load-corr-pps-time, the HOUR of the day is the most influential calendar variable based on *ppscore*s (@fig-pt-net-load-pps-time and @fig-uk-net-load-pps-time), highlighting the importance of accounting for time-of-day variation in net load forecasting. This variable has a strong *ppscore* of 0.3 on the {{< acr MLVS-PT first_use=false >}} dataset, indicating a significant influence on predicting net load despite a weaker correlation coefficient shown in @fig-pt-net-load-corr-time. This suggests that although the linear relationship is weak, changes in the hour of the day are still associated with noticeable changes in net load. Similarly, on {{< acr SPS-UK first_use=false >}}, the hour of the day has a correlation of 0.3 and a *ppscore* of 0.2, indicating a strong influence of the hour on net-load. Although the correlation is not perfect, the *ppscore* suggests that the hour is valuable for predicting net-load variations.
+
+We also observe that session has a moderate influence in the {{< acr MLVS-PT first_use=false >}} dataset but minimal predictive power in the {{< acr SPS-UK first_use=false >}} dataset, suggesting potential context-dependent relationships. Specifically, we observe a correlation of 0.5 and a *ppscore* below 0.1 on {{< acr MLVS-PT first_use=false >}}, implying a moderate influence on net-load. While net-load differs clearly between day and night, the predictive power based solely on the session is limited.
+
+::: {#fig-net-load-corr-fourier layout="[[95],[95]]"}
+![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_fourier_time.svg){#fig-pt-net-load-corr-time-fourier}
+
+![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_fourier_time.svg){#fig-uk-net-load-corr-time-fourier}
+
+Correlation coefficients (corr) transformed calender features. (a) MLVS-PT Net-Load correlation (b) SPS-UK Net-Load correlation
+:::
+
+@fig-net-load-corr-fourier displays the correlation analysis using sine/cosine transformations of calendar features. For the {{< acr MLVS-PT first_use=false >}} dataset, as shown in @fig-pt-net-load-corr-time-fourier, negative correlations are evident between net-load and the sine for DAY as well as Session sine (-0.5). These correlations suggest these variables strongly influence net-load, indicating lower demand on weekends and nights, with the sine peaking at midday and midnight, respectively. The strong negative correlation with Session sine reinforces the trend observed in the categorical session variable. This consistency suggests that the time-related features significantly impact net-load.
+
+Additionally, net-load shows positive correlations (0.5) with cosine for DAY, HOUR, and Session. These correlations imply higher net-load on weekdays, specific days of the month, specific hours (possibly coinciding with peak demand periods), and during the day (cosine reaching its peak at midday).
+
+The stronger correlations with day of week and day of month contrast with the lack of a clear trend in the previous analysis using categorical day-of-week and day-of-month variables. This suggests that the sine/cosine features might capture different aspects of the relationship between net load and calendar features.
+
+In the {{< acr SPS-UK first_use=false >}} dataset, shown in @fig-pt-net-load-corr-time-fourier, the sine/cosine features capture the daily cycle similarly to the categorical HOUR variable but show weaker hour and session-time effects than in the {{< acr MLVS-PT first_use=false >}} dataset. Notably, a weak correlation emerges between DAY and DAYMTH, which wasn’t evident in the previous categorical analysis.
+
+These findings underscore the potential benefits and limitations of using sine/cosine features for representing calendar variables. While they can sometimes offer more detailed insights, their effectiveness depends on the specific context and characteristics of the data.
+
+### Empirical analysis
+
+Although relevance analysis provides insight into the relationship between candidate variables and net-load, relevance does not necessarily imply forecasting benefit. The following experiment therefore evaluates whether the statistically preferred variables also improve forecasting performance in practice.
+
+In this experiment, we examined how covariate features affect net-load forecasting performance. Specifically, we considered {{< acr Temp first_use=false >}}, {{< acr Ghi first_use=false >}}, and time-based features, as they were readily available in the {{< acr SPS-UK first_use=false >}} and {{< acr MLVS-PT first_use=false >}} datasets. As a result, four forecasting models were established, each incorporating a unique combination of covariate features, including \[{{< acr Ghi first_use=false >}}, Time\], \[{{< acr Temp first_use=false >}}, Time\], \[{{< acr Ghi first_use=false >}}, {{< acr Temp first_use=false >}}, Time\], and \[Time\]. We trained these models for a limited number of iterations, 50, to assess performance.
+
+To achieve this, we follow the established best practice and use back-testing cross-validation. More precisely, we use 10-fold back-testing cross-validation with an expanding window, starting with at least 12 months of historical data and a fixed 4-month future window. The sliding window is extended by two months as we move forward in the time series. Each model is trained on 90% of the training window for 100 iterations and validated on the remaining 10%.
+
+The results of this experiment are shown in @fig-cov-nrmse, which illustrates the impact of meteorological variables on net-load forecasting. @fig-cov-nrmse shows that {{< acr Ghi first_use=false >}} has the lowest {{< acr NRMSE first_use=false >}} scores (around 0.07 for {{< acr MLVS-PT first_use=false >}} and 0.08 for {{< acr SPS-UK first_use=false >}}) compared to other variables. The results suggest that {{< acr Ghi first_use=false >}} is an influential variable for forecasting net-load. These results align with the analysis presented in @sec-chap3-meter-analysis. In contrast, {{< acr Temp first_use=false >}} has lower predictive power than {{< acr Ghi first_use=false >}}, with average {{< acr NRMSE first_use=false >}} scores around 0.08-0.09. While it may have some influence, including {{< acr Temp first_use=false >}} alongside {{< acr Ghi first_use=false >}} doesn’t significantly improve forecasting performance compared with using {{< acr Ghi first_use=false >}} alone.
+
+![Impacts of exogenous variables on net-load forecasting performance.](../figures/chapter-3/cov_nrmse.svg){#fig-cov-nrmse}
+
+The figure also shows that using only calendar-based features (denoted as "None" in the graph) results in the highest {{< acr NRMSE first_use=false >}}, indicating the worst forecasting performance. This highlights the importance of incorporating meteorological variables like {{< acr Ghi first_use=false >}} for accurate net load forecasting.
+
+Overall, the empirical results support the conclusions drawn from the rank-fusion analysis. Across both datasets, solar irradiance provides substantially greater forecasting benefit than temperature, while calendar variables alone are insufficient to achieve competitive performance. Although temperature adds only a small improvement when combined with irradiance, most predictive information comes from solar-related variables. These findings justify selecting {{< acr Ghi first_use=false >}} as the primary exogenous input and support the feature-selection strategy used throughout the remainder of this thesis.
+
+### Implications for Forecast Model Design
+
+Across both datasets, the rank-fusion analysis identifies {{< acr Ghi first_use=false >}} as the most informative exogenous variable. On {{< acr MLVS-PT first_use=false >}}, all relevance measures rank {{< acr Ghi first_use=false >}} above {{< acr Temp first_use=false >}}, while on {{< acr SPS-UK first_use=false >}} five of the six measures reach the same conclusion. These results indicate that, for the {{< acr PV first_use=false >}}-rich networks studied in this thesis, solar irradiance provides more useful predictive information than temperature.
+
+The signal-characterisation procedure identifies a 48-sample daily cycle as the shortest statistically significant seasonal period on both datasets. Consequently, we adopt a one-day lookback window throughout the forecasting studies. We retain longer seasonal periods as lag-feature candidates, and construct the final feature set using the rank-fusion methodology introduced in @sec-chap3-feature-characterisation.
+
+These findings establish the feature-selection configuration used throughout @sec-chap-chapter-5, @sec-chap-conformal and @sec-chap-multi-target and provide empirical support for the proposed rank-fusion framework.
+
+Thus far, the analyses have focused primarily on developing forecasting models, including data partitioning, model evaluation, and feature selection. Collectively, these results establish a methodological framework for producing accurate net-load point forecasts. However, many operational decisions in power systems depend not only on the expected net-load but also on the uncertainty surrounding that prediction. Consequently, evaluating probabilistic forecasts requires additional metrics beyond conventional point-forecast measures such as {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}}.
+
+The literature has proposed a variety of probabilistic forecasting metrics, including proper scoring rules such as the {{< acr CRPS first_use=false >}} and interval-based measures such as the {{< acr WS first_use=false >}}. Although these metrics provide rigorous assessments of forecast quality, model development often requires comparing many candidate configurations, making it desirable to summarise calibration, sharpness, and point accuracy in a single diagnostic measure. The following section therefore introduces the {{< acr CWE first_use=false >}} metric and investigates the conditions under which such a composite metric can be used reliably for model selection.
+
+## The Coverage, Width and Error Metric {#sec-sec-cwe}
+
+Building on the evaluation framework developed in the previous sections, we now shift attention from point-forecast accuracy to probabilistic forecast quality. The {{< acr CRPS first_use=false >}}, pinball loss, and {{< acr WS first_use=false >}} properly evaluate probabilistic forecasts and therefore remain the primary metrics throughout this thesis. However, model selection often requires comparing hundreds of candidate configurations, making it cumbersome to interpret multiple performance measures simultaneously. To facilitate this process, we introduce a bounded composite metric, termed the {{< acr CWE first_use=false >}}, that summarises calibration, sharpness, and point accuracy in a single score.
+
+### Definition {#sec-sec-prob-metrics-ch3}
+
+
+
+The metrics of @sec-ss-metrics evaluate a single predicted value. Where a forecast is probabilistic, the quantities defined in @sec-sec-prob-eval apply instead: the {{< acr CRPS first_use=false >}} and the pinball loss for the full predictive distribution, the {{< acr WS first_use=false >}} for a central interval, and the {{< acr PICP first_use=false >}} and {{< acr NMPI first_use=false >}} as coverage and sharpness diagnostics. Throughout this thesis, the {{< acr CRPS first_use=false >}} and {{< acr WS first_use=false >}} carry the scientific conclusions because they are proper, and because a proper score admits the significance tests of @sec-sec-statistical-test, which a sample functional does not.
+
+Reporting multiple metrics simultaneously can be cumbersome during model selection, particularly when hundreds of candidate configurations require automatic ranking. To address this, we use a single bounded scalar, the {{< acr CWE first_use=false >}}, to summarise coverage, sharpness, and point accuracy. The {{< acr CWE first_use=false >}} serves a similar function to the $F_1$ score in classification: it is convenient for ranking models, but it does not replace the primary scores that determine forecast superiority. @sec-sec-metric-assessment provides an empirical assessment and derivation of this metric.
+
+The metric is constructed from two ratios, each of which equals one when the forecast is accurate. The first ratio compares realised miscoverage to nominal miscoverage,
+
+$$
+\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}} = \frac{1-\mathrm{PICP}}{\textcolor[HTML]{8D5DC5}{\alpha}},
+$$ {#eq-miscoverage-ratio}
+
+Thus, $\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}}=1$ when $\mathrm{PICP}=1-\textcolor[HTML]{8D5DC5}{\alpha}$; $\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}}<1$ indicates over-coverage, while $\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}}>1$ indicates under-coverage. The width component compares the realised interval width with the width that would be obtained from a correctly calibrated forecast residual distribution,
+
+$$
+\textcolor[HTML]{8D5DC5}{\kappa}_{\textcolor[HTML]{8D5DC5}{\alpha}} = q_{1-\textcolor[HTML]{8D5DC5}{\alpha}/2}(\textcolor[HTML]{A6662D}{y}-\textcolor[HTML]{7035B7}{\hat{\mu}}) - q_{\textcolor[HTML]{8D5DC5}{\alpha}/2}(\textcolor[HTML]{A6662D}{y}-\textcolor[HTML]{7035B7}{\hat{\mu}})
+$$ {#eq-width-ratio}
+
+and is defined as
+
+$$
+\gamma_{w} = \frac{\mathrm{NMPI}}{\textcolor[HTML]{8D5DC5}{\kappa}_{\textcolor[HTML]{8D5DC5}{\alpha}}/R},
+$$ {#eq-kappa-alpha}
+
+where $q_{p}(\cdot)$ denotes the empirical $p$-quantile denotes the empirical $p$-quantile, $\textcolor[HTML]{7035B7}{\hat{\mu}}$ is the point forecast and $\textcolor[HTML]{A6662D}{y}$ is the target variable. $R$ is the normalising constant used to calculate the {{< acr NMPI first_use=false >}}. We compute the reference width from forecast residuals rather than the target distribution, ensuring the interval width is evaluated relative to irreducible forecast uncertainty. The consequences of this choice are examined empirically in @sec-sec-cwe-netload.
+
+Both ratios are subsequently processed using the same parameter-free kernel function:
+
+$$
+f(\textcolor[HTML]{A6662D}{x}) = \frac{2\textcolor[HTML]{A6662D}{x}}{1+\textcolor[HTML]{A6662D}{x}^{2}},
+$$ {#eq-reduced-kernel}
+
+The kernel reaches its maximum value of one when the ratio equals unity and decreases symmetrically as the ratio deviates from its optimum. Its invariance under the transformation $x \mapsto 1/x$ ensures that overestimation and underestimation by the same factor incur identical penalties.
+
+$$
+\mathrm{CWE} = \textcolor[HTML]{8D5DC5}{\lambda} \cdot \frac{2\,f(\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}})\,f(\gamma_{w})}{f(\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}}) + f(\gamma_{w})} .
+$$ {#eq-reduced-cwe}
+
+::: {#fig-cwe-construction layout="[[31,31,34]]"}
+![](../figures/chapter-3/fig_cwe_measured.svg){#fig-cwe-measured}
+
+![](../figures/chapter-3/fig_cwe_kernel.svg){#fig-cwe-kernel}
+
+![](../figures/chapter-3/fig_cwe_surface.svg){#fig-cwe-surface}
+
+{{< acr CWE first_use=false >}} metric definition. (a) Interval forecasts are assessed by the miscoverage ratio $\gamma_{\alpha}$ and relative width ratio $\gamma_w$. (b) Both are evaluated with the kernel $f(\mathbf{x})=2\mathbf{x}/(1+\mathbf{x}^2)$, which peaks at 1 and penalises proportional deviations symmetrically. (c) The resulting {{< acr CWE first_use=false >}} score, defined as the harmonic mean of the two kernel values, is maximised at $(1,1)$.
+:::
+
+To avoid masking systematic variation in forecast uncertainty, the metric is computed within strata defined by variables available at forecast time and subsequently averaged across strata. Suitable conditioning variables include predicted interval width, lead time, or hour of day, all of which may be associated with changes in conditional forecast uncertainty as demonstrated in @sec-sec-cwe-netload
+
+Three principal properties warrant consideration. First, coverage, width, and accuracy are conceptualised as graded quantities; @eq-reduced-cwe differentiates forecasts based solely on coverage, facilitating its use for ranking. Second, the nominal level $\textcolor[HTML]{8D5DC5}{\alpha}$ is the only required parameter and must be reported consistently; the metric introduces no additional free parameters. Third, the {{< acr CWE first_use=false >}} does not represent a proper scoring rule and cannot be modified to serve as one.
+
+The {{< acr PICP first_use=false >}} and {{< acr NMPI first_use=false >}} function as sample-level functionals rather than per-observation scores, so propriety is not defined for their composite, as discussed in @sec-sec-prob-eval. This distinction requires explicit recognition. @sec-sec-prob-eval further observes that a metric balancing calibration and sharpness reverses the ordering established by Gneiting et al. [@gneiting2007probabilistic], and @eq-reduced-cwe illustrates this: a forecast may compensate for poor $f(\gamma_{\textcolor[HTML]{8D5DC5}{\alpha}})$ with strong $f(\gamma_{w})$. This property suits ranking heuristics but not scoring rules, which is why we present the {{< acr CWE first_use=false >}} alongside, but not as a replacement for, the {{< acr CRPS first_use=false >}}, the interval score, and a formal calibration test.
+
+The {{< acr CWE first_use=false >}} is therefore intended as a ranking and model-selection metric rather than as a replacement for proper scoring rules. Throughout this thesis, scientific conclusions remain based on proper scores such as the {{< acr CRPS first_use=false >}} and {{< acr WS first_use=false >}}, while the {{< acr CWE first_use=false >}} is used to summarise the joint behaviour of calibration, sharpness, and point accuracy during exploratory analysis and model comparison.
+
+### CWE metric Validation {#sec-sec-metric-assessment}
+
+@sec-sec-metric-alignment showed that {{< acr MAPE first_use=false >}} and {{< acr SMAPE first_use=false >}} may initially seem reasonable but can mislead when applied to net-load. A metric may perform well overall yet display pathological behaviour on specific time series. Composite interval metrics require equivalent scrutiny, even though they are less frequently examined. This section defines the essential property such a metric must satisfy, verifies that @eq-reduced-cwe meets this criterion, and demonstrates with measured data that its rankings align with those of a proper score.
+
+A scoring rule $S(P,\textcolor[HTML]{A6662D}{y})$ assigns a numerical value to a predictive distribution and a single observation. Propriety is defined such that $\mathbb{E}_{y\sim Q}[S(P,\textcolor[HTML]{A6662D}{y})]$ is optimized when $P=Q$ [@gneiting2007strictly]. The {{< acr PICP first_use=false >}} and {{< acr NMPI first_use=false >}} are sample functionals; thus, their composite is not a scoring rule, and propriety is not defined for it. However, a weaker but practically useful property can still be required: soundness, which stipulates that the metric is optimised by the ideal forecast. Specifically, the target distribution is fixed as $Q=\mathcal{N}(0,1)$ and the forecast family as $P_{\sigma}=\mathcal{N}(0,\sigma)$, with the true value occurring at $\sigma=1$, evaluated at $1-\alpha=0.90$ over $2\times10^5$ draws.
+
+Soundness is evaluated by defining a target distribution $Q$ and a family of forecasts $\{P_{\textcolor[HTML]{7035B7}{\theta}}\}$ that contains the truth. A metric is considered sound if its optimum occurs at the true parameter value. The displacement between the optimum and the truth quantifies how much the metric may favour a systematically incorrect forecast.
+
+The experiment intentionally employs a simple Gaussian setting. This removes confounding factors from real-world data and isolates the metric’s behaviour.
+
+![Soundness evaluation using the forecast family $P_{\sigma}=\mathcal{N}(0,\sigma)$ and target distribution $Q=\mathcal{N}(0,1)$ at $1-\alpha=0.90$. Each metric is normalised by its optimum value over the sweep. The vertical dotted line marks the true distribution ($\sigma=1$), while dots indicate each metric’s optimum.](../figures/chapter-3/fig_soundness_sweep.svg){#fig-soundness-sweep width="60%"}
+
+@fig-soundness-sweep presents the results. Both the {{< acr CRPS first_use=false >}} and {{< acr WS first_use=false >}} achieve optimal values at $\sigma=1.000$, confirming that the protocol is correctly constructed and that proper scoring rules function as intended. These findings show that the evaluation framework reliably distinguishes well-calibrated forecasts, which is essential for robust, transparent forecast assessment. Additionally, @eq-reduced-cwe is optimised at the true value, matching the behaviour of both proper scores.
+
+The {{< acr CWC first_use=false >}}, with $\eta=30$, is optimised at $\sigma=0.940$, indicating a preference for forecasts that are 6% overly confident. This deviation stems from the coverage-penalty parameter $\eta$, which directly shapes the preferred forecast dispersion. As $\eta$ increases, the optimum moves closer to the true value, approaching soundness only in the limit where the coverage term acts as a hard constraint rather than a reward. In contrast, {{< acr CWE first_use=false >}} achieves soundness without introducing additional tuning parameters.
+
+The experiment therefore supports using {{< acr CWE first_use=false >}} as a ranking and model-selection metric. Although it cannot replace proper scoring rules, it provides a parameter-free summary of calibration, sharpness, and point accuracy, and its optimum coincides with the ideal forecast in the soundness test. Throughout this thesis, {{< acr CWE first_use=false >}} serves as a diagnostic and model-selection aid, while scientific conclusions remain based on proper scores and formal calibration assessments.
+
+#### Validation Using Net-Load Data {#sec-sec-cwe-netload}
+
+The Gaussian experiment of @sec-sec-metric-assessment establishes the soundness of {{< acr CWE first_use=false >}} in a controlled setting. Net-load forecasting adds a challenge: the target’s marginal variability is dominated by predictable diurnal and seasonal structure, whereas interval forecasts should reflect only the remaining uncertainty. Consequently, the choice of reference width in @eq-kappa-alpha requires further validation.
+
+A synthetic time series is constructed to capture the relevant characteristics and features a double-peaked diurnal demand profile modulated on an annual basis, from which a clear-sky {{< acr PV first_use=false >}} bell, scaled by a stochastic clarity factor, is subtracted. @fig-synthetic-series illustrates a day from a constructed synthetic series. This results in $35{,}040$ half-hourly observations, $1.4\%$ of which are negative, and the conditional standard deviation varies by a factor of $3.6$ throughout the day. For this series, the marginal calibrated width is $3.50$, while the median width of a conditionally correct interval is $0.53$, a ratio of $6.6$. Consequently, referencing the target would require excessively wide intervals.
+
+![Illustration of one day from the synthetic net-load series. Subtracting a clear-sky {{< acr PV first_use=false >}} profile from a double-peaked demand profile (dashed) produces net-load values that reach zero and become negative around midday; $1.4\%$ of observations are negative. The shaded $90\%$ prediction interval widens during periods of high {{< acr PV first_use=false >}} output, with the conditional standard deviation varying by a factor of $3.6$ across the day.](../figures/chapter-3/fig_synthetic_series.svg){#fig-synthetic-series width="62%"}
+
+@fig-netload-soundness demonstrates that both design choices introduced in @sec-sec-prob-metrics-ch3 are required for sound behaviour. Referencing forecast residuals rather than target values removes most of the bias introduced by the large marginal spread of net-load. Stratification then addresses the remaining bias arising from time-varying uncertainty. Neither adjustment is sufficient on its own; only their combination consistently recovers the true optimum.
+
+::: {#fig-netload-soundness layout="[[48,48]]"}
+![The reference width](../figures/chapter-3/fig_reference_choice.svg){#fig-reference-choice}
+
+![Where the optimum falls](../figures/chapter-3/fig_factorial_matrix.svg){#fig-factorial-matrix}
+
+Validation of the two design choices underlying {{< acr CWE first_use=false >}}. (a) Marginal net-load spread overstates forecast uncertainty because it includes predictable diurnal variation; residual-based widths provide a more appropriate reference. (b) Across five synthetic net-load realisations, only the combination of residual-based referencing and stratification consistently recovers the true optimum.
+:::
+
+These results empirically support the two design choices underlying {{< acr CWE first_use=false >}}: referencing interval width against forecast residuals and evaluating performance within conditionally homogeneous strata. Together, these modifications allow the metric to retain the sound behaviour observed in the Gaussian setting while remaining applicable to realistic net-load forecasting problems.
+
+#### Ranking agreement on measured data
+
+The previous validation established that {{< acr CWE first_use=false >}} is sound in both a controlled Gaussian setting and a synthetic net-load environment. The remaining question is whether {{< acr CWE first_use=false >}} produces the same practical model rankings as proper scoring rules when applied to real forecasting problems. This section addresses that question by comparing forecasts that differ only in their ability to adapt interval width to changing uncertainty.
+
+The evaluation employs the {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}} datasets and applies a quantile-regression CatBoost model, consistent with the model family used in the deterministic experiments described in @sec-chapt3-benchmark. Forecasts are generated on the standard quantile grid $\{0.1, 0.2, \ldots, 0.9\}$, with the $0.05$ and $0.95$ levels included to define the $90\%$ prediction interval. The evaluation procedure follows the methodology outlined in @sec-sec2-data-partition: ten-fold back-testing cross-validation with an expanding window, an initial twelve-month historical period, a fixed four-month evaluation window, and a two-month step. This procedure yields ten folds for the {{< acr MLVS-PT first_use=false >}} dataset and eight for the {{< acr SPS-UK first_use=false >}} dataset.
+
+The only distinction is whether interval width adapts to the conditional uncertainty of the forecasting problem. The first forecast uses the model’s own interval, scaled within each fold to achieve nominal coverage. The second forecast replaces the conditionally varying width with a single constant width, also selected within the fold to achieve nominal coverage. Both forecasts achieve a {{< acr PICP first_use=false >}} of $0.900$ against a nominal $0.90$, share the same point forecast, and therefore the same {{< acr NRMSE first_use=false >}}. They differ in normalised width by 3 per cent. The only distinction is whether the interval width adapts to the conditional scale.
+
+Across both datasets, the proper scores consistently prefer the conditionally adaptive forecast. The extent to which {{< acr CWE first_use=false >}} reproduces this ranking directly assesses its practical usefulness as a model-selection metric. The stratified formulation of {{< acr CWE first_use=false >}} reproduces the same ranking in every fold, whereas the marginal formulation does not.
+
+::: {#fig-contrasting-cases layout="[[47,47]]"}
+![Coverage by hour](../figures/chapter-3/fig_contrast_coverage.svg){#fig-contrast-coverage}
+
+![What each metric concludes](../figures/chapter-3/fig_contrast_preference.svg){#fig-contrast-preference}
+
+Two forecasts on {{< acr MLVS-PT first_use=false >}} with similar aggregate performance. (a) The constant-width forecast over-covers overnight and under-covers during midday {{< acr PV first_use=false >}} variability, whereas the conditional forecast maintains nominal coverage throughout. (b) Preference margins for the conditional forecast on the pooled evaluation set; positive values indicate agreement with the proper scores.
+:::
+
+@fig-contrasting-cases reports what each metric concludes on the pooled evaluation set, and @tbl-per-fold-pt and @tbl-per-fold-uk report the same comparison fold by fold.
+
+|  | **{{< acr NRMSE first_use=false >}}** | **{{< acr WS first_use=false >}}** |  | **{{< acr CRPS first_use=false >}}** |  | **{{< acr CWE first_use=false >}}** |  | **{{< acr CWE first_use=false >}} strat.** |  |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Fold** | both | cond. | const. | cond. | const. | cond. | const. | cond. | const. |
+| 1 | 0.037 | 11.23 | 11.98 | 1.264 | 1.295 | 0.975 | 0.976 | 0.952 | 0.777 |
+| 2 | 0.037 | 9.85 | 11.23 | 1.143 | 1.182 | 0.976 | 0.976 | 0.954 | 0.715 |
+| 3 | 0.034 | 9.63 | 10.74 | 1.101 | 1.140 | 0.977 | 0.977 | 0.948 | 0.677 |
+| 4 | 0.031 | 10.57 | 12.23 | 1.209 | 1.263 | 0.976 | 0.977 | 0.952 | 0.696 |
+| 5 | 0.038 | 15.48 | 16.84 | 1.605 | 1.689 | 0.973 | 0.974 | 0.860 | 0.686 |
+| 6 | 0.036 | 15.50 | 16.27 | 1.618 | 1.665 | 0.976 | 0.976 | 0.909 | 0.714 |
+| 7 | 0.031 | 12.70 | 13.61 | 1.386 | 1.418 | 0.979 | 0.980 | 0.954 | 0.768 |
+| 8 | 0.037 | 10.57 | 11.57 | 1.180 | 1.219 | 0.971 | 0.971 | 0.938 | 0.748 |
+| 9 | 0.038 | 10.05 | 11.71 | 1.139 | 1.187 | 0.970 | 0.971 | 0.914 | 0.721 |
+| 10 | 0.036 | 10.86 | 13.00 | 1.238 | 1.294 | 0.972 | 0.974 | 0.958 | 0.707 |
+| Mean | 0.035 | 11.65 | 12.92 | 1.288 | 1.335 | 0.974 | 0.975 | 0.934 | 0.721 |
+| s.d. | 0.003 | 2.09 | 1.98 | 0.178 | 0.186 | 0.003 | 0.003 | 0.030 | 0.032 |
+
+: Fold-level comparison on {{< acr MLVS-PT first_use=false >}} at $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$. The two cases share a point forecast, so the {{< acr NRMSE first_use=false >}} column applies to both. For every other metric, the first column is the conditional forecast and the second the constant-width forecast. {#tbl-per-fold-pt tbl-colwidths="[12, 8, 8, 9, 8, 9, 8, 9, 19, 9]"}
+
+By design, the {{< acr NRMSE first_use=false >}} is identical for both cases, so we focus the comparison on the interval rather than the point forecast. @fig-margin-strip shows the fold-level results. Both proper scoring rules consistently prefer the conditional forecast across all eighteen folds, with a median advantage of $18.1\%$ for the interval score and $4.9\%$ for the {{< acr CRPS first_use=false >}}. In contrast, the marginal {{< acr CWE first_use=false >}} formulation always favours the constant-width forecast.
+
+For {{< acr MLVS-PT first_use=false >}}, the disagreement is numerically small, but it still shows that the marginal formulation lacks sufficient conditional resolution to distinguish the two forecasts. The stratified formulation consistently prefers the conditional forecast in every fold, with a median margin of $38.3\%$, matching the ordering of both proper scores. The {{< acr CWC first_use=false >}} is the only metric with a non-unanimous result, changing sign on one fold of {{< acr MLVS-PT first_use=false >}}.
+
+|  | **{{< acr NRMSE first_use=false >}}** | **{{< acr WS first_use=false >}}** |  | **{{< acr CRPS first_use=false >}}** |  | **{{< acr CWE first_use=false >}}** |  | **{{< acr CWE first_use=false >}} strat.** |  |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Fold** | both | cond. | const. | cond. | const. | cond. | const. | cond. | const. |
+| 1 | 0.037 | 0.75 | 1.06 | 0.080 | 0.090 | 0.920 | 0.985 | 0.900 | 0.397 |
+| 2 | 0.048 | 0.85 | 1.16 | 0.092 | 0.104 | 0.938 | 0.981 | 0.884 | 0.391 |
+| 3 | 0.067 | 0.89 | 1.20 | 0.096 | 0.107 | 0.953 | 0.976 | 0.762 | 0.378 |
+| 4 | 0.047 | 0.83 | 1.21 | 0.091 | 0.103 | 0.928 | 0.982 | 0.888 | 0.381 |
+| 5 | 0.034 | 0.61 | 0.88 | 0.068 | 0.075 | 0.963 | 0.987 | 0.953 | 0.440 |
+| 6 | 0.030 | 0.54 | 0.75 | 0.060 | 0.065 | 0.960 | 0.985 | 0.924 | 0.454 |
+| 7 | 0.037 | 0.68 | 0.97 | 0.073 | 0.082 | 0.935 | 0.986 | 0.936 | 0.365 |
+| 8 | 0.045 | 0.76 | 1.04 | 0.082 | 0.091 | 0.942 | 0.983 | 0.946 | 0.399 |
+| Mean | 0.043 | 0.74 | 1.03 | 0.080 | 0.090 | 0.942 | 0.983 | 0.899 | 0.401 |
+| s.d. | 0.011 | 0.11 | 0.15 | 0.012 | 0.014 | 0.014 | 0.003 | 0.057 | 0.029 |
+
+: Fold-level comparison on {{< acr SPS-UK first_use=false >}} at $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$, reported as in @tbl-per-fold-pt. {#tbl-per-fold-uk tbl-colwidths="[12, 8, 8, 9, 8, 9, 8, 9, 19, 9]"}
+
+The agreement between stratified {{< acr CWE first_use=false >}} and the proper scores is even stronger on {{< acr SPS-UK first_use=false >}}, where the cost of ignoring time-varying uncertainty is greater. The larger margins therefore reflect differences in the forecasting problem rather than differences in metric behaviour.
+
+The fold-level perspective further substantiates this conclusion. Comparing a single evaluation period demonstrates only how one metric ranks two forecasts for that specific period. When this comparison is repeated across ten and eight independent evaluation windows, with intervals rescaled within each fold to ensure matched coverage, the pattern remains consistent: in all eighteen folds, the proper scores prefer the conditional forecast, whereas the marginal composite does not.
+
+![The comparison presented in @tbl-per-fold-pt and @tbl-per-fold-uk is summarised as a single figure for each fold, representing the percentage by which each metric favours the conditional forecast. Each data point corresponds to an individual evaluation fold. Markers positioned to the right of zero indicate agreement with the proper scores. The horizontal axis employs a symmetric logarithmic scale, as the margins range from approximately –7 to +157 per cent. A linear axis would render values close to zero nearly invisible, which is precisely where the most significant behaviour occurs.](../figures/chapter-3/fig_margin_strip.svg){#fig-margin-strip width="72%"}
+
+The experiment highlights a fundamental limitation of metrics computed from globally aggregated coverage and width statistics. Forecasts that over-cover during predictable periods and under-cover during uncertain periods can appear adequate when evaluated only in aggregate. Stratification restores conditional resolution and lets us distinguish these behaviours reliably. The results therefore provide empirical evidence that the stratified formulation of {{< acr CWE first_use=false >}} aligns with the rankings produced by proper scoring rules, while the marginal formulation does not.
+
+## Conclusion {#sec-chapter3-conclusion}
+
+This chapter established a methodological framework for developing and evaluating machine-learning models for net-load forecasting at the {{< acr LV first_use=false >}} distribution-substation level. The analysis addressed four key aspects of the forecasting workflow: feature selection, evaluation metrics, statistical testing, and experimental design.
+
+The results demonstrate that many practices commonly adopted in the forecasting literature are not universally appropriate for net-load forecasting. In particular, percentage-based error metrics such as {{< acr MAPE first_use=false >}} and {{< acr SMAPE first_use=false >}} are sensitive when net load approaches zero, distorting assessments of forecasting accuracy. This finding highlights the importance of selecting evaluation criteria that remain meaningful under the operating conditions induced by behind-the-meter {{< acr PV first_use=false >}} generation.
+
+To support reproducible model development, the chapter introduced a signal-characterisation and rank-fusion framework for feature selection. By deriving lookback windows and lag candidates from each series’ statistical properties and combining multiple relevance measures through rank aggregation, the framework provides a consistent alternative to heuristic feature-selection practices. The remainder of the thesis adopts this methodology.
+
+The chapter also introduced the {{< acr CWE first_use=false >}} metric as a diagnostic measure for evaluating probabilistic forecasts. Unlike existing composite interval metrics, {{< acr CWE first_use=false >}} satisfies the weaker but practically important property of soundness. The validation studies demonstrated that its optimum coincides with the ideal forecast in controlled settings and that its stratified formulation produces rankings consistent with proper scoring rules on both synthetic and measured net-load data. Nevertheless, {{< acr CWE first_use=false >}} is not a proper scoring rule and is therefore used throughout this thesis as a model-selection and diagnostic tool alongside, rather than in place of, the {{< acr CRPS first_use=false >}}, interval score, and formal calibration tests.
+
+Beyond metric selection, the analysis emphasised the importance of rigorous experimental methodology. Statistical significance testing and rolling-origin back-testing provided more reliable comparisons than single train-test splits, while model complexity was an important consideration for assessing practical deployability. Together, these recommendations establish a consistent evaluation framework for the forecasting studies that follow.
+
+Finally, the feature-analysis results highlighted the dominant role of solar irradiance in net-load forecasting for {{< acr PV first_use=false >}}-rich {{< acr LV first_use=false >}} networks. Although this finding is dataset-dependent, it suggests that irradiance measurements provide substantially greater predictive value than temperature under the operating conditions considered in this thesis.
+
+The feature-selection and evaluation procedures developed in this chapter are adopted throughout the remainder of the thesis. @sec-chap-four applies them to develop a lightweight forecasting architecture, and @sec-chap-chapter-5, @sec-chap-conformal and @sec-chap-multi-target use the same protocol, together with {{< acr CWE first_use=false >}} and proper scoring rules, to evaluate probabilistic forecasts.

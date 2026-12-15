@@ -22,6 +22,7 @@ book:
     - acronyms.qmd
     - chapters/01-introduction.qmd
     - chapters/02-background.qmd
+    - chapters/03-methodology.qmd
     - chapters/08-conclusion.qmd
     - references.qmd
 

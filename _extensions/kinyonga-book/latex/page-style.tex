@@ -46,16 +46,19 @@
 % blocks; the numeral is set in the cover weight because at 42pt the heading
 % weight looks thin.
 \titleformat{\chapter}[display]
-  {\bkHeadingFont\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}
-  {\bkCoverFont\fontsize{42}{46}\selectfont\color{knSlateLight}\thechapter}
-  {6pt}
-  {\Huge\bfseries}
-  [{\vspace{6pt}\color{knBlue}\titlerule[2pt]}]
-\titlespacing*{\chapter}{0pt}{10pt}{22pt}
+  {\raggedleft\bkHeadingFont\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}
+  {\fontsize{110}{120}\selectfont\color{knGrayLight}\thechapter}
+  {14pt}
+  {\Huge}
+\titleformat{name=\chapter,numberless}
+  {\raggedright\bkHeadingFont\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}
+  {}
+  {0pt}
+  {\Huge}
+\titlespacing*{\chapter}{0pt}{40pt}{30pt}
 
 \titleformat{\section}
   {\bkHeadingFont\Large\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}{\thesection}{0.6em}{}
-  [{\vspace{2pt}\color{knRule}\titlerule[1.2pt]}]
 \titleformat{\subsection}
   {\bkHeadingFont\large\color{knInk}\hyphenpenalty=10000\exhyphenpenalty=10000}{\thesubsection}{0.6em}{}
 % Without this a `###` falls back to the class default, which in the body face

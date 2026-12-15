@@ -83,6 +83,26 @@ class Tokens:
         return text
 
 
+def acronym_keys(text: str):
+    """The acronyms of a chapter in order of use, as the acronym package counts them (\\ac and \\acp mark a use, \\acs does not)."""
+    return [(m.start(), m.group(1), m.group(2)) for m in re.finditer(r"\\(acp|ac)\{([^{}]+)\}", text)]
+
+
+def mark_first_uses(text: str, name: str) -> str:
+    """Rewrite the first use of each acronym in the whole thesis as \\acF or \\acpF. The package resets once, before Chapter 1."""
+    seen: set[str] = set()
+    for earlier in CHAPTERS[: CHAPTERS.index(name)]:
+        seen |= {k for _, _, k in acronym_keys(strip_comments((SOURCE / "Chapters" / f"{earlier}.tex").read_text()))}
+
+    def mark(m: re.Match) -> str:
+        if m.group(2) in seen:
+            return m.group(0)
+        seen.add(m.group(2))
+        return f"\\{m.group(1)}F{{{m.group(2)}}}"
+
+    return re.sub(r"\\(acp|ac)\{([^{}]+)\}", mark, text)
+
+
 # ---- units -------------------------------------------------------------------------------------------------------
 PREFIX = {"kilo": "k", "mega": "M", "milli": "m"}
 UNIT = {"watt": "W", "volt": "V", "hour": "h", "ampere": "A", "metre": "m", "percent": "\\%", "degreeCelsius": "°C",
@@ -143,7 +163,7 @@ def math_macros(text: str) -> str:
 
 def math_ac(text: str) -> str:
     """An acronym inside mathematics is typeset as its short form."""
-    return re.sub(r"\\acs?p?\{([^{}]+)\}", r"\\text{\1}", text)
+    return re.sub(r"\\ac(?:s|p|F|pF)?\{([^{}]+)\}", r"\\text{\1}", text)
 
 
 def unwrap_groups(text: str) -> str:
@@ -169,8 +189,11 @@ def replace_macros(text: str, tok: Tokens) -> str:
     text = re.sub(r"\\texorpdfstring\{" + BRACES + r"\}\{([^{}]*)\}", r"\2", text)
     text = re.sub(r"\\acs\{([^{}]+)\}", lambda m: tok.add('{{< acr %s first_use=false >}}' % m.group(1)), text)
     text = re.sub(
-        r"\\(acp|ac)\{([^{}]+)\}",
-        lambda m: tok.add("{{< acr %s%s >}}" % (m.group(2), " plural=true" if m.group(1) == "acp" else "")),
+        r"\\(acpF|acF|acp|ac)\{([^{}]+)\}",
+        lambda m: tok.add(
+            "{{< acr %s%s%s >}}"
+            % (m.group(2), " plural=true" if m.group(1).startswith("acp") else "", "" if m.group(1).endswith("F") else " first_use=false")
+        ),
         text,
     )
     label_map()
@@ -282,7 +305,11 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
         if not chunk.strip():
             continue
         cells = re.split(r"(?<!\\)&", chunk)
-        rows.append([cell_md(c, tok) for c in cells])
+        row = []
+        for c in cells:
+            span = re.match(r"\s*\\multicolumn\{(\d+)\}", c)
+            row += [cell_md(c, tok)] + [""] * (int(span.group(1)) - 1 if span else 0)
+        rows.append(row)
     width = max(len(r) for r in rows)
     aligns = aligns[:width] + [":--"] * (width - len(aligns))
     rows = [r + [""] * (width - len(r)) for r in rows]
@@ -330,7 +357,7 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
 
 # ---- chapter -----------------------------------------------------------------------------------------------------
 def convert(src: Path) -> str:
-    text = strip_comments(src.read_text())
+    text = mark_first_uses(strip_comments(src.read_text()), src.stem)
     tok = Tokens()
     title = re.search(r"\\fancychapter\{([^{}]+)\}", text).group(1)
     text = re.sub(r"\\fancychapter\{[^{}]+\}|\\cleardoublepage|\\centering|\\hfill|\\(?:begin|end)\{adjustbox\}(?:\{[^{}]*\})?", "", text)
