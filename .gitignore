@@ -21,3 +21,6 @@ rendered_review/
 
 /.quarto/
 **/*.quarto_ipynb
+*.log
+/index.tex
+/Efficient-*.tex

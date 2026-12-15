@@ -14,9 +14,12 @@ book:
   author: Anthony Faustine
   chapters:
     - index.qmd
+    - acknowledgements.qmd
+    - abstract.qmd
+    - resumo.qmd
+    - acronyms.qmd
     - chapters/01-introduction.qmd
     - references.qmd
-    - acronyms.qmd
 
 bibliography: references.bib
 csl: ieee.csl
@@ -40,7 +43,8 @@ format:
     number-sections: true
     number-depth: 3
     css: thesis.css
-  kinyonga-book-pdf: default
+  kinyonga-book-pdf:
+    toc: false
 
 execute:
   freeze: auto
