@@ -1,0 +1,185 @@
+# Introduction {#sec-intro}
+
+## The Power Grid in the Age of the Energy Transition
+
+The power sector is undergoing a significant transformation driven by the critical goal of mitigating climate change. This transition entails a shift from conventional, fossil fuel-reliant energy sources to clean and sustainable renewable alternatives [@noauthor_future_2011; @mit2016utility]. The overarching goals of this transformation are to minimise carbon emissions, diversify the energy source portfolio, and improve the overall efficiency and reliability of the global power grid [@Pickett2011; @Bystrom2022]. According to a recent report from the International Energy Agency [@IEA2023], there has been a surge in global decarbonization investments, with clean energy investments reaching $\$1.7$ trillion in 2023 as shown in @fig-res-investment. This dynamic shift highlights the global commitment to a sustainable energy future.
+
+::: {#fig-parametric-cp-uk layout-ncol=2}
+![Global energy investment](../figures/chapter-1/global_energy_investment.svg){#fig-res-investment}
+
+![Average price for clean energy technologies](../figures/chapter-1/res_price.svg){#fig-res-price}
+
+Global Clean Energy Investment and Average Technology Prices (2015-2023): Source: International Energy Agency (IEA).
+:::
+
+Building on this global trend, many countries have actively incorporated {{< acr RES >}} like {{< acr PV >}} and wind power into their national grids [@Paper_5]. {{< acr RES plural=true >}} play a central role in mitigating climate change and adapting to its impacts [@noauthor_future_2011]. Interestingly, the adoption of {{< acr RES >}} has also extended to residential and commercial buildings, with {{< acr PV >}} becoming the most popular choice for building power plants [@Paper_2].
+
+As the penetration of {{< acr RES >}} in the energy mix continues to grow, {{< acr BESS plural=true >}} are becoming increasingly crucial for ensuring a stable and consistent power supply [@das2018overview; @oskouei2022critical; @Paper_2; @Faraji2020]. The utility industry is actively exploring using {{< acr DER >}}s, such as small-scale to large-scale {{< acr PV >}} and {{< acr BESS >}}, to achieve grid balance and enhance energy resilience [@Evangelopoulos2016]. This trend is further supported by the surge in global clean energy investments, reaching \$1.7 trillion in 2023, as shown in @fig-res-investment. Additionally, the significant decrease in the cost of {{< acr DER >}}s technologies, as illustrated in @fig-res-price, likely contributes to wider adoption.
+
+The push for decarbonization extends beyond the power sector. Electrification across transportation and buildings has emerged as another critical strategy. The rise of {{< acr EV >}} and {{< acr EHS >}} [@Bystrom2022; @mit2016utility] is particularly noteworthy. This widespread adoption significantly increases load demands, shaping overall energy demand [@Bystrom2022]. These transformations signify a fundamental shift from the conventional, centralised power system to a decentralised power network, as illustrated in @fig-decentralised-grid.
+
+The traditional, centralised grid shown in @fig-grid-network has been the cornerstone of electricity delivery for decades. It relies on large, centralised power plants that generate electricity, followed by {{< acr HV >}} transmission lines carrying electricity over long distances. These lines feed into substations, which step down the voltage to {{< acr MV >}} for distribution networks. Finally, secondary substations further reduce the voltage to {{< acr LV >}} for delivery directly to consumers. In this one-way flow system, there’s minimal consumer participation [@noauthor_future_2011].
+
+![Centralised power grid system *source*[@volker_watts_2021].](../figures/chapter-1/figure1.svg){#fig-grid-network width="75%"}
+
+The ongoing energy transition disrupts this paradigm. As {{< acr RES >}} like {{< acr PV >}} and wind become more prominent, power generation is no longer limited to large, centralised plants. This shift and electrification efforts in transportation and buildings drive the transformation towards a decentralised power network. Notably, a significant portion of this change occurs at the {{< acr LV >}} distribution level, where prosumers with rooftop {{< acr PV >}} panels or {{< acr EV >}}s can inject power back into the grid. Thus, the {{< acr LV >}} distribution network is becoming increasingly important in supporting the energy transition and facilitating a shift towards a decentralised and smarter power grid [@kumari_upgradation_2020].
+
+![Decentralised power grid system. *modified from* [@volker_watts_2021].](../figures/chapter-1/LV_with_DER.svg){#fig-decentralised-grid width="85%"}
+
+## The Impact of Energy Transition on LV Distribution Networks
+
+The rapid pace and scale of the energy transition pose unprecedented challenges to {{< acr LV >}} distribution networks. This shift is causing significant changes in power generation patterns and demands, creating new hurdles for power flow management within these networks [@Azizivahed2020]. These challenges can be broadly classified into four main areas:
+
+- **Large fluctuations in power generation and demand**: The intermittent nature of {{< acr RES >}}, like {{< acr PV >}} and wind, can cause significant fluctuations in power generation and demand for the {{< acr LV >}} network. In particular, the increasing number of {{< acr PV >}} systems is causing a significant drop in demand during midday when {{< acr PV >}} production is high, followed by a steep increase in demand in the evening as {{< acr PV >}} production drops, a phenomenon called the "duck curve" as illustrated in @fig-dark-curve.
+
+  ![The dark curve shows a steep drop in daily demand as more PV systems are connected to utility networks, resulting in sharp ramp slopes and curtailment of PV energy*source* [Pacific Green](https://www.pacificgreen-group.com/articles/duck-curve-and-how-energy-storage-can-beat-it/).](../figures/chapter-1/DuckCurve_2.png){#fig-dark-curve width="50%"}
+
+  The duck curve poses challenges for {{< acr DSO >}}s. During times of high {{< acr PV >}}, {{< acr DSO >}}s must rapidly increase other forms of power generation around sunset to compensate for the loss of solar generation. This rapid ramp-up and ramp-down of power generation can cause grid stress and economic challenges for utilities.
+
+- **Increased load demands and peak durations**: The widespread adoption of {{< acr EV >}}s is expected to significantly impact {{< acr LV >}} distribution networks. This impact will likely manifest in two key ways. First, a significant rise in overall load on the {{< acr LV >}} network is anticipated due to {{< acr EV >}} charging. Studies indicate that unmanaged {{< acr EV >}} charging can significantly increase peak demand on {{< acr LV >}} feeders, with some reports suggesting an average increase of 64% [@Paper_3; @Bystrom2022]. These networks were not originally designed to accommodate the substantial power demands associated with a large number of {{< acr EV >}}s charging simultaneously. In addition, {{< acr EV >}} charging will likely extend peak demand periods. Unlike traditional, short-duration residential loads, {{< acr EV >}}s can draw power for extended periods, further stressing the {{< acr LV >}} network infrastructure. Failure to properly manage this increased demand can lead to grid congestion, voltage drops, power outages, and equipment damage [@Paper_3; @Bystrom2022; @mit2016utility].
+
+- **Power constraint violations**: {{< acr LV >}} networks are designed to operate within three critical constraints to ensure proper functioning and reliability: thermal, voltage, and phase balance. Thermal constraints define how much heat network assets, such as feeders and transformers, can safely dissipate. Exceeding these limits can cause overheating and equipment failure. Voltage constraints involve maintaining voltage levels within acceptable limits throughout the {{< acr LV >}} network. Fluctuations outside these limits can damage equipment and disrupt power delivery. Lastly, the phase balance refers to the equal distribution of voltage and current across the three phases of a three-phase {{< acr AC >}} power system. For instance, an unbalanced phase can introduce harmonics into the power system, deteriorating power quality and potentially damaging sensitive electronic equipment.
+
+  The increased demands and fluctuations in {{< acr PV >}} generation can strain existing {{< acr LV >}} network capacity, potentially leading to voltage, thermal, or phase violation issues. Exceeding any of these constraints can have serious consequences, including network failure, damage to electrical components, power losses, and a reduction in the lifespan of {{< acr LV >}} assets. For instance, {{< acr EV >}} charging can increase the overall load on the {{< acr LV >}} network. This additional heat generation can push feeders and transformers closer to their thermal limits, particularly during peak demand. Uncoordinated charging of {{< acr EV >}}s across different phases can lead to imbalances in the {{< acr LV >}} network, especially if many {{< acr EV >}}s are plugged into one phase compared to the others. Additionally, bidirectional power flow from {{< acr DER >}}s injecting power back into the grid can significantly reduce voltage levels.
+
+- **Limited observability and network reconfiguration**: {{< acr LV >}} networks have historically lacked real-time metering and monitoring, leaving {{< acr DSO >}}s with limited visibility into actual loading and voltage conditions at the secondary substation and downstream. This constrains their ability to detect emerging constraint violations early and to respond through network reconfiguration, such as switching operations between feeders, to relieve localised stress before it escalates.
+
+## Leveraging Technology to Navigate the Energy Transition
+
+The challenge of accommodating the energy transition in the power grid can be addressed through grid reinforcement, which involves upgrading the infrastructure to handle increasing and varying demands. However, this solution is expensive and time-consuming, as depicted in @fig-grid-enforcement-cost. This makes grid reinforcement a less-than-ideal option for immediate improvement.
+
+![Cost of grid reinforcement per EV in USD. Implementing optimized EV charging strategies can reduce this cost by 70%.Source:[BCG analysis report](https://www.bcg.com/publications/2019/costs-revving-up-the-grid-for-electric-vehicles).](../figures/chapter-1/grid_reinforncement_per_ev.svg){#fig-grid-enforcement-cost width="65%"}
+
+Furthermore, increased demand and fluctuations tend to be concentrated during specific times of day. While this necessitates significant capacity upgrades in localised areas with high charging demands (like {{< acr EV >}}s), the overall impact on total energy load will be less drastic.
+
+To address these challenges, grid operators can leverage digitalisation, specifically through the use of {{< acr ADMS >}} and advanced data analytics [@boardman2019advanced; @dubey2020paving]. {{< acr ADMS >}} leverage sensors and algorithms to transform grid management. It empowers {{< acr DSO >}}s to monitor, control, and orchestrate {{< acr LV >}} assets in real-time. This translates to optimised and secure {{< acr LV >}} operations, enabling effective integration of {{< acr DER >}}s [@boardman2019advanced; @dubey2020paving].
+
+::: {#fig-lv-control layout-ncol=3}
+![](../figures/chapter-1/forecast_optimise.svg){#fig-forecast-impact}
+
+![](../figures/chapter-1/ev_charging_coordination.svg){#fig-ev-charging}
+
+![](../figures/chapter-1/PV_volt_var.svg){#fig-pv-inverter-control}
+
+\(a\) Illustration of how forecasting can drive various control and optimisation decisions for operating power grids in the presence of DERs. (b) Illustration of how EV charging coordination can minimise peak loads and result in savings compared to standard charging. (c) Illustration of how PV penetration with volt-var inverter control strategies can improve system efficiency by reducing energy line losses.
+:::
+
+There’s significant room for improvement in {{< acr LV >}} distribution network operations and planning, particularly regarding advanced data analytics like forecasting algorithms, which are critical for proactive grid management as illustrated in @fig-lv-control. Forecasting allows {{< acr ADMS >}} to anticipate future demand and generation patterns, empowering {{< acr DSO >}}s to take proactive measures like coordinating {{< acr EV >}} charging, creating dispatch plans, such as {{< acr BESS >}} scheduling, and ensuring sufficient reserve capacity is available when needed [@dubey2020paving; @chapaloglou_smart_2019; @uddin_novel_2020]. Forecasting also helps anticipate the unpredictable output of {{< acr RES >}} like {{< acr PV >}}, allowing {{< acr LV >}} to integrate these resources more effectively and maintain grid stability [@chapaloglou_smart_2019; @uddin_novel_2020].
+
+Accurate forecasting is vital for {{< acr LV >}} system reliability and underpins network flexibility, power system planning, infrastructure development, resource allocation, and electricity market participation [@Kaur2016; @Razavi2020]. Proactive management based on forecasts can prevent {{< acr LV >}} asset overload and outages, reducing maintenance costs and service disruptions and improving customer satisfaction [@dubey2020paving].
+
+Therefore, prioritising forecasting at the {{< acr LV >}} distribution level is paramount, as it empowers {{< acr ADMS >}} to shift from reactive problem-solving to proactive grid management, leading to a more efficient, reliable, and cost-effective power system while accelerating the energy transition.
+
+## The Quest for Efficient and Reliable Forecasts at LV Distribution
+
+Until recently, most of the research in the development of forecasting algorithms in power systems has focused either on the transmission level to balance demand and supply or at the household level, in part due to the increase in the availability of smart meter data [@volker_watts_2021; @haben_review_2021]. However, this is beginning to change as there is increasing interest in developing forecasting algorithms that can be used at the distribution level to optimise the operation of modern distribution networks [@Haben2021]
+
+The load forecasting problem at the {{< acr LV >}} distribution level can be divided into two sub-problems, depending on the amount of {{< acr RES >}} behind the substation measuring point. On the one hand, when the amount of {{< acr RES >}} is much smaller than the demand, the problem is treated as a load-forecasting problem by neglecting the effects of {{< acr RES >}} [@sun_efficient_2016; @dong_hybrid_2020]. On the other hand, when the number of {{< acr RES >}} is high, the problem is tackled as net-load forecasting, which aims at forecasting the difference between the demand and the {{< acr RES >}} generation to be met by the {{< acr LV >}} substation [@kobylinski_high-resolution_2020; @wang_data-driven_2018].
+
+Net-load forecasting at the {{< acr LV >}} level is more challenging than at the {{< acr HV >}} transmission level because of the small number of aggregated demand profiles and volatile {{< acr RES >}} generation, which makes group behaviours less predictable. In addition, forecasting net-load at the {{< acr LV >}} distribution level remains challenging due to several factors, including the integration of behind-the-meter {{< acr PV >}} systems and the intermittent and varying nature of weather variables such as {{< acr Ghi >}}, which significantly impact the net-load, as highlighted in [@9510770].
+
+Beyond increasing forecasting uncertainty, the growing adoption of {{< acr DER >}}s, such as {{< acr PV >}} systems and {{< acr EV >}}s, is also changing the operational requirements of {{< acr LV >}} networks. Forecasting active power alone is often insufficient, as active power, reactive power, and voltage jointly determine network performance and security [@dubey2020paving; @soares_reactive_2020; @Papavasiliou2018]. Although the broader forecasting literature emphasises preserving dependencies between related variables [@Toubeau2019; @Salinas2019], {{< acr LV >}} secondary substation forecasting remains largely focused on active power. This can produce forecasts that appear plausible individually but fail to represent physically consistent network states, highlighting the need for forecasting methods that can capture both uncertainty and inter-variable dependencies.
+
+As a result of the growing uncertainty in load demands and generation, together with the need to represent dependencies between key network variables, there has been a noticeable shift towards probabilistic methods for forecasting in {{< acr LV >}} distribution networks [@arpogaus2022short; @jamgochian2022conditional]. Unlike deterministic forecasts, probabilistic forecasts provide uncertainty estimates, which are essential for accurately predicting {{< acr LV >}} power demand, particularly when {{< acr DER >}} increases uncertainty [@Wang2020]. However, many machine learning-based forecasting techniques, particularly those using {{< acr DNN >}}, often overlook computational efficiency and scalability. These factors are crucial in reducing computation costs when deploying models in large LV distribution networks with numerous LV substations [@gilbert2023probabilistic]. Furthermore, effective decision-making requires models with fast inference times. This ensures that forecasting models can support real-time or near-real-time decision processes in the dynamic context of {{< acr LV >}} distribution networks, which often require quick responses to changing conditions and load demands [@gilbert2023probabilistic]
+
+## Aim and Research Objectives {#sec-chapter-1-research-questions}
+
+The primary objective of this PhD thesis is to address the challenges associated with net-load forecasting in {{< acr LV >}} distribution networks, particularly with {{< acr DER >}}.
+
+::: highlights
+This thesis aims to develop lightweight deep-learning frameworks for forecasting and uncertainty quantification in {{< acr LV >}} distribution networks, with particular emphasis on forecasting accuracy, computational efficiency, probabilistic reliability, and the joint modelling of interdependent network variables.
+:::
+
+![Schematic diagram of an overview of the net-load forecasting at an {{< acr LV >}} substation](../figures/chapter-1/centralised_grid_new.svg){#fig-orview width="99%"}
+
+To capture the practical challenges faced by {{< acr DSO >}}s in dealing with unobserved behind-the-meter {{< acr PV >}} installations, the approaches presented in this thesis rely exclusively on historical net-load data and other exogenous variables that impact {{< acr RES >}} and power demands, as illustrated in @fig-orview. This approach provides a more realistic and applicable framework for net-load forecasting because it does not assume prior knowledge of installed {{< acr RES >}} capacity.
+
+This research advances forecasting techniques in {{< acr LV >}} distribution networks, which is crucial for optimising {{< acr LV >}} network operation, improving grid stability, and facilitating {{< acr DER >}}. To achieve this objective, the research is structured around four research questions that progressively address forecasting accuracy, computational efficiency, uncertainty quantification, and multivariate forecasting of interdependent {{< acr LV >}} network variables, as illustrated in @fig-research-design.
+
+![Thesis roadmap: the four research questions, the chapters that address them, and the outputs that each question passes to the others.](../figures/chapter-1/fig_ch1_roadmap.svg){#fig-research-design width="100%"}
+
+::: highlights
+**RQ1**. How can machine-learning algorithms for net-load forecasting at secondary substations be developed and evaluated, considering the influence of meteorological variables on forecasting accuracy?
+:::
+
+The first research question establishes a reproducible framework for developing and evaluating {{< acr LV >}} net-load forecasting models. The work formalises benchmarking, feature selection, statistical testing, and probabilistic evaluation practices; investigates the influence of meteorological and calendar variables on forecasting performance; and identifies solar irradiance as the most informative exogenous predictor for the networks studied. It further introduces the {{< acr CWE >}} metric as a bounded diagnostic for probabilistic model selection. These findings establish the methodological foundation for the forecasting frameworks developed in the remainder of this thesis.
+
+::: highlights
+**RQ2**. How can a lightweight {{< acr DNN >}} be designed to improve both computational efficiency and forecasting performance in {{< acr LV >}} net-load forecasting?
+:::
+
+The second research question investigates how to make deep-learning architectures sufficiently lightweight for deployment in resource-constrained {{< acr LV >}} environments without sacrificing forecasting performance. This research yields the {{< acr MLPF >}} architecture, which captures interactions between historical net-load and exogenous variables while maintaining competitive forecasting accuracy at low computational cost.
+
+::: highlights
+**RQ3**. How can lightweight {{< acr DNN >}} models be developed to produce well-calibrated probabilistic forecasts without compromising forecasting accuracy?
+:::
+
+This research question investigates uncertainty quantification for the lightweight architectures developed in **RQ2**. It introduces {{< acr FPQR >}}, in which the network learns both the quantile fractions and the quantile values, and {{< acr MLPGAM >}}, a second lightweight {{< acr DNN >}} architecture that extends {{< acr MLPF >}} with group-additive components, combined with adaptive, horizon-wise conformal calibration to obtain prediction intervals with finite-sample coverage guarantees and no distributional assumptions.
+
+::: highlights
+**RQ4**. How can lightweight {{< acr DNN >}}-based models be designed to generate well-calibrated multi-target probabilistic forecasts of {{< acr LV >}} network variables for uncertainty-aware network decision-making?
+:::
+
+The fourth and final research question extends probabilistic forecasting from individual net-load variables to the joint prediction of active power, reactive power, and voltage. It investigates how lightweight {{< acr DNN >}}-based models can generate calibrated multi-target forecasts that capture both predictive uncertainty and inter-variable dependencies. The resulting framework evaluates quantile-based, parametric, and Bayesian uncertainty representations within a common forecasting architecture and examines their value for risk-aware network operation, including transformer loading and voltage-compliance assessment. We model dependencies across targets and forecasting horizons using an empirical copula to enable coherent multi-target uncertainty estimation.
+
+## Contributions {#sec-ch1-contributions}
+
+This section outlines the key contributions of this research to net-load forecasting.
+
+- **A methodological framework for net-load forecasting and probabilistic evaluation**: This research establishes a reproducible framework for developing and evaluating machine-learning models for {{< acr LV >}} net-load forecasting. The framework formalises benchmarking practices, feature selection, statistical testing, and data-partitioning procedures. The research further develops and validates the {{< acr CWE >}} metric as a bounded diagnostic for probabilistic forecasting, supporting model selection by jointly reflecting calibration, sharpness, and point accuracy. Collectively, these contributions provide practical guidance for rigorously developing, benchmarking, and evaluating net-load forecasting systems and establish a methodology for evaluating the forecasting architectures developed in this thesis.
+
+- **A lightweight deep-learning architecture for net-load forecasting**: This research develops two lightweight {{< acr MLP >}}-based architectures for {{< acr LV >}} net-load forecasting, {{< acr MLPF >}} and its group-additive extension {{< acr MLPGAM >}}, balancing forecasting accuracy, computational efficiency, interpretability, and deployability. Extensive benchmarking demonstrates that the architectures remain competitive with state-of-the-art forecasting methods while significantly reducing model complexity and computational cost. These frameworks form the foundation for the probabilistic, multi-target, and conformal forecasting.
+
+- **Efficient and reliable probabilistic net-load forecasting**: This research extends the lightweight forecasting architecture to probabilistic forecasting through {{< acr FPQR >}}, which learns both quantile fractions and quantile values, and through {{< acr MLPGAM >}}, a second lightweight architecture extending {{< acr MLPF >}} with group-additive components, combined with adaptive, horizon-wise conformal prediction. The resulting methods provide calibrated uncertainty estimates, distribution-free coverage guarantees, and computationally efficient forecasting, supporting uncertainty-aware {{< acr DER >}} integration and operational decision-making.
+
+- **Multi-target probabilistic forecasting of interdependent {{< acr LV >}} variables**: This research extends probabilistic forecasting from individual network quantities to the joint prediction of active power, reactive power, and voltage. Under a common lightweight backbone, the research compares quantile, parametric, and Bayesian forecast outputs and establishes what each provides for single-target event probabilities, combined quantities such as apparent power, and operational decisions. An empirical copula of recent observations supplies the dependence between targets and lead times that the marginal outputs omit, and improves the variogram score for every forecasting head and dataset considered. These results support the uncertainty-aware assessment of transformer loading and voltage compliance as {{< acr DER >}} penetration increases.
+
+- **Open-source research software**: The methodologies developed throughout this thesis are implemented in two complementary open-source Python frameworks. `Twiga` (“giraffe” in Swahili) [@faustine2026twiga][^1] provides the forecasting, benchmarking, and probabilistic-evaluation framework used throughout the forecasting studies, while `Popo` (“bat” in Swahili) [@faustine2026popo][^2] implements the distribution-network simulation framework used to generate the synthetic multi-target datasets. These software packages provide reproducible implementations of the forecasting and simulation methodologies developed in this thesis. Building on both frameworks, every experiment, analysis, and figure presented in this thesis, chapter by chapter, is published in a dedicated repository, `twiga-thesis`[^3], so that each contribution of this thesis can be independently reproduced from the same code used to produce it. As a result, the contributions are presented not only as methodological advances but also as executable and independently reproducible research artefacts.
+
+Collectively, these contributions advance the state of the art in {{< acr LV >}} net-load forecasting by providing computationally efficient forecasting methods, reliable uncertainty quantification, multi-target prediction capabilities, and reproducible research software for distribution-system applications.
+
+### Publications
+
+This section highlights the research articles published or currently under review based on the work presented in this thesis. The articles directly related to thesis Work include:
+
+::: publist
+1.  **A. Faustine** and L. Pereira, "FPSeq2Q: Fully Parameterised Sequence to Quantile Regression for Net-Load Forecasting With Uncertainty Estimates," in IEEE Transactions on Smart Grid, vol. 13, no. 3, pp. 2440-2451, May 2022, doi: <https://doi.org/10.1109/TSG.2022.3148699>.
+
+2.  **A. Faustine**, N. J. Nunes and L. Pereira, "Efficiency through Simplicity: MLP-based Approach for Net-Load Forecasting with Uncertainty Estimates in Low-Voltage Distribution Networks," in IEEE Transactions on Power Systems, doi: <https://doi.org/10.1109/TPWRS.2024.3400123>.
+
+3.  **A. Faustine** and L. Pereira, "Conformal Multilayer Perceptron-Based Probabilistic Net-Load Forecasting for Low-Voltage Distribution Systems with PV Generation " 2024 IEEE International Conference on Communications, Control, and Computing Technologies for Smart Grids (SmartGridComm), Oslo, Norway, 2024, pp. 59-64, doi: <https://doi.org/10.1109/SmartGridComm60555.2024.10738106>.
+
+4.  **A. Faustine** and L. Pereira, "Enhancing Resilience in Decentralised Power Systems Through Probabilistic Forecasting Uncertainty Estimates",CIRED Chicago Workshop 2024: Resilience of Electric Distribution Systems, Chicago, USA, 2025, pp. 27-31, doi: <https://doi.org/10.1049/icp.2024.2555>.
+:::
+
+Other published research articles not directly linked to the work presented in this thesis but authored by the thesis author and thus provided valuable insights and experiences that benefited the work presented in this thesis;
+
+::: publist
+1.  **Anthony Faustine**, L. Pereira and C. Klemenjak, "Adaptive Weighted Recurrence Graphs for Appliance Recognition in Non-Intrusive Load Monitoring," in IEEE Transactions on Smart Grid, vol. 12, no. 1, pp. 398-406, Jan. 2021, doi: <https://doi.org/10.1109/TSG.2020.3010621>.
+
+2.  **Anthony Faustine**, Pereira L. Multi-Label Learning for Appliance Recognition in NILM Using Fryze-Current Decomposition and Convolutional Neural Network. Energies. 2020; 13(16):4154. <https://doi.org/10.3390/en13164154>
+
+3.  **Anthony Faustine** and L. Pereira, "Applying Symmetrical Component Transform for Industrial Appliance Classification in Non-Intrusive Load Monitoring," ICASSP 2023 - 2023 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), Rhodes Island, Greece, 2023, pp. 1-5, doi: <https://doi.org/10.1109/ICASSP49357.2023.10096324>.
+
+4.  **Anthony Faustine**, Lucas Pereira, Hafsa Bousbiat, and Shridhar Kulkarni. "UNet-NILM: A Deep Neural Network for Multi-tasks Appliances State Detection and Power," NILM’20: Proceedings of the 5th International Workshop on Non-Intrusive Load Monitoring November 2020 Pages 84 - 88, online, doi: <https://doi.org/10.1145/3427771.3427859>.
+
+5.  H. Bousbiat, **A. Faustine**, C. Klemenjak, L. Pereira and W. Elmenreich, "Unlocking the Full Potential of Neural NILM: On Automation, Hyperparameters, and Modular Pipelines," in IEEE Transactions on Industrial Informatics, vol. 19, no. 5, pp. 7002-7010, May 2023, doi: <https://doi.org/10.1109/TII.2022.3206322>.
+:::
+
+## Thesis Structure
+
+The remainder of this thesis follows the research progression illustrated in @fig-research-design. It begins with @sec-back, which reviews the foundations of net-load forecasting, the principal forecasting methodologies reported in the literature, and the datasets used throughout this research.
+
+The methodological foundations are then established in @sec-chapter3. This includes reproducible benchmarking and evaluation procedures, a signal-characterisation and rank-fusion framework for feature selection, an investigation of meteorological and calendar variables, and the development of the {{< acr CWE >}} metric for probabilistic forecast evaluation. Together, these contributions provide the experimental framework used throughout the remainder of the thesis.
+
+Building on this foundation, the research first investigates efficient forecasting architectures by developing lightweight deep-learning models for {{< acr LV >}} net-load forecasting in @sec-four. It then introduces probabilistic forecasting in @sec-chapter-5, where {{< acr FPQR >}} learns both the quantile fractions and the quantile values of the predictive distribution.
+
+The focus then shifts from uncertainty quantification to uncertainty reliability. @sec-conformal introduces the group-additive {{< acr MLPGAM >}} architecture and develops adaptive conformal calibration techniques capable of providing distribution-free coverage guarantees. The thesis then moves from single-target to multi-target forecasting: @sec-multi-target extends the forecasting framework from individual network quantities to the joint prediction of active power, reactive power, and voltage, and examines what quantile, parametric, and Bayesian forecasts each provide for multi-target network operation.
+
+Finally, @sec-conclusion revisits the four research questions, synthesises the principal findings and their implications for {{< acr LV >}} distribution-system operation, and outlines directions for future research.
+
+[^1]: <https://pypi.org/project/twiga/>
+
+[^2]: <https://pypi.org/project/popo-flow/>
+
+[^3]: <https://github.com/sambaiga/twiga-thesis>
