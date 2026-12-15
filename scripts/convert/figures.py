@@ -1,16 +1,23 @@
-"""Convert the PDF figures of a thesis chapter to SVG for the book (PNG files are copied). Usage: figures.py N"""
+"""Convert the figures that a thesis chapter includes: PDF to SVG, PNG and JPEG copied. Usage: figures.py CHAPTER.tex"""
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-SOURCE = Path("~/Documents/projects/PhD_anthony_thesis_final/Images").expanduser()
-n = sys.argv[1]
-src, dst = SOURCE / f"chapter-{n}", Path(f"figures/chapter-{n}")
-dst.mkdir(parents=True, exist_ok=True)
-for f in sorted(src.iterdir()):
-    if f.suffix.lower() == ".pdf":
-        subprocess.run(["pdftocairo", "-svg", str(f), str(dst / f"{f.stem}.svg")], check=True)
-    elif f.suffix.lower() in {".png", ".jpg", ".jpeg"}:
-        shutil.copy(f, dst / f.name)
-print(f"{len(list(dst.iterdir()))} figures in {dst}")
+SOURCE = Path("~/Documents/projects/PhD_anthony_thesis_final").expanduser()
+text = re.sub(r"(?<!\\)%.*", "", Path(sys.argv[1]).read_text())
+text = re.sub(r"\\begin\{comment\}.*?\\end\{comment\}", "", text, flags=re.S)
+count = 0
+for raw in dict.fromkeys(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^{}]+)\}", text)):
+    src = SOURCE / raw
+    if not src.suffix:
+        src = src.with_suffix(".pdf")
+    dst_dir = Path("figures") / src.parent.name.lower()
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == ".pdf":
+        subprocess.run(["pdftocairo", "-svg", str(src), str(dst_dir / f"{src.stem}.svg")], check=True, stderr=subprocess.DEVNULL)
+    else:
+        shutil.copy(src, dst_dir / src.name)
+    count += 1
+print(count, "figures converted")

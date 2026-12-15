@@ -1,0 +1,738 @@
+# Background and Related Works {#sec-chap-back}
+
+@sec-chap-intro motivated the use of load forecasting in operating {{< acr LV >}} distributions amid the energy transition. This chapter provides background knowledge about the fundamental concepts used in this dissertation. @sec-back-load-forecasting introduces load-forecasting techniques, and @sec-back-uncertainity-approach reviews approaches to uncertainty quantification applicable to net-load forecasting. Subsequently, @sec-back-net-load-approach reviews net-load forecasting approaches and identifies their main limitations, and @sec-sec-prob-eval reviews the evaluation of probabilistic forecasts and the datasets used to benchmark net-load forecasting methods. @sec-back-overview-of-concepts then summarises the datasets and concepts used in this thesis, and @sec-back-simulated-records describes the simulated multi-target records used in @sec-chap-multi-target.
+
+## Load Forecasting {#sec-back-load-forecasting}
+
+Power load forecasting is a crucial aspect of the energy industry because it helps companies plan and manage their operations and make informed investment decisions [@Hong2020; @Petropoulos2022; @Zhou2021]. Energy companies use load forecasts to predict future demand, generation, and pricing, and these forecasts can be divided into four categories based on their time horizon as shown in @fig-forecasting-type: very short-term, short-term, medium-term, and long-term [@Hong2020; @Petropoulos2022].
+
+![Power forecasting categories and their applications by forecasting horizon.](../figures/chapter-2/forecasting_type.svg){#fig-forecasting-type width="95%"}
+
+A very short-term forecast covers several minutes to one hour, while a short-term forecast covers one hour to one week. Short-term forecasting is important for new market players, such as retailers, aggregators, and prosumers, for tasks such as strategic bidding, portfolio optimization, tariff design, storage optimization, and peak management [@Hong2016] A medium-term forecast covers one week to one year, and a long-term forecast covers one year to several years. Medium-term and long-term forecasts are typically used for power systems planning, capacity planning, development of infrastructure, as well as financial budgeting [@Hong2020; @Petropoulos2022].
+
+Two main types of power forecasting methods are commonly used in academia and industry: statistical and machine learning time-series-based forecasting [@Petropoulos2022; @Hong2020]. Statistical forecasting is a traditional method that uses statistical and econometric techniques to make predictions based on historical data. It assumes that the underlying patterns in the data are fixed and can be accurately captured with statistical models. Statistical forecasting methods such as {{< acr ARIMA >}} [@kaur_net_2016; @toro2022net], State-Space Methods [@Durbin2012], and {{< acr ES >}} [@Petropoulos2022] are generally simple to implement and interpret. However, they may be as accurate as more complex methods, especially when data is highly volatile or non-stationary.
+
+Machine learning time-series forecasting, by contrast, uses pattern-recognition algorithms to analyse time-series data and make predictions. These algorithms can automatically adjust to changes in the data over time and can handle more complex patterns and relationships. Machine learning-based forecasting methods such as {{< acr SVR >}} [@kaur_net_2016], {{< acr DT >}}-based methods like the {{< acr GBM >}} [@Huang2020; @Aprillia2021], and those based on {{< acr DNN >}} [@Juliean2022; @challu2022n] are generally more accurate than statistical methods, especially for more complex and dynamic data.
+
+### Short-term Net-Load Forecasting
+
+The {{< acr LV >}} substation net-load is the combination of the base power demand and the additional demand caused by {{< acr DER >}} such as {{< acr DR >}} programs, {{< acr EV >}}, and {{< acr RES >}} generation like {{< acr PV >}} [@Bystrom9724670] as pictured in @fig-orview. Net-load is the imbalance between the system load demands and the {{< acr RES >}} generation [@zhang2023highly]. For example, in a scenario with distributed {{< acr PV >}} and Wind generation, the net-load at a given instant, $t$, ($NL_t$) is given by @eq-net-load:
+
+$$
+NL_t =  L^{G}_t - L^{PV}_t - L^{WND}_t
+$$ {#eq-net-load}
+
+where $L^{G}_t$ is the load demand, $L^{PV}_t$ is the {{< acr PV >}} production, and $L^{WND}_t$ is the wind production.
+
+Thus, short-term net-load forecasting aims to predict near-future net-load $NL_{t:T} $ for the span of the forecast horizon $T$ (a few hours up to one week ahead) $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{t:t+T}=\{NL_t, NL_{t+1}, \ldots, NL_T \}$, where $NL_t \in \mathbb{R}^m$ is the m-dimensional net-load at time $t$ given the input variables. The input variables can consist of previously observed net-load $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{L}$ with context size $L$ and covariate variables such as weather forecasts, temperature, or solar irradiance.
+
+It is also common to include time-index features such as holidays or other time-derived features. In the context of power forecasting, the input variables can be categorised into three groups: historical features $\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L}$, historical covariates $\textcolor[HTML]{A6662D}{\mathbf{z}}_{t-L}$, and future covariates $\textcolor[HTML]{A6662D}{\mathbf{z}}_{t+T}$. Historical features refer to past data (including historical $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t-L}$, which may be useful for understanding the underlying trends and patterns in the data. Historical covariates are additional variables that may be related to the demand data and may be useful for making forecasts. In contrast, future covariates are known in advance and may help predict future net-load.
+
+### Deterministic and Probabilistic Short-term Net-load Forecasting
+
+Short-term net-load forecasting can be classified as single-point (deterministic) or probabilistic, depending on how the forecast is made [@Hong2016; @wang_data-driven_2018] as shown in @fig-deterministic-probabilistic.
+
+::: {#fig-deterministic-probabilistic layout="[[48,48]]"}
+![Point forecast](../figures/chapter-2/point_forecast.svg){#fig-point-forecast}
+
+![Probabilistic forecast](../figures/chapter-2/prob_forecast.svg){#fig-prob-forecast}
+
+Deterministic versus probabilistic net-load forecasting
+:::
+
+One key difference between probabilistic and single-point forecasts is their level of uncertainty [@Hong2016; @Wang2019]. Probabilistic forecasts provide a range of possible outcomes and the likelihood of each outcome occurring, while single-point forecasts provide a single value for each time instance [@AmoasiAcquah2018]. The problem with the deterministic approach is that, in practice, power demand or generation is uncertain and must be accounted for [@AmoasiAcquah2018]. This means single-point forecasts may be less conservative than probabilistic forecasts because they do not account for unexpected events or deviations from the expected outcome [@browell_probabilistic_2021]. Therefore given unknown input features $\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L}$ and the known covariates features $\textcolor[HTML]{A6662D}{\mathbf{z}}_{t-L:t+T}$, the deterministic and probabilistic forecast for $T$ time ahead can be defined by @eq-pointforecast and @eq-prabilistforecast
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{NL}}}_{t:t+T}\sim p(\textcolor[HTML]{A6662D}{\hat{\mathbf{NL}}}_{t:t+T}|\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L}, \textcolor[HTML]{A6662D}{\mathbf{z}}_{t-L:t+T})
+$$ {#eq-prabilistforecast}
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{NL}}}_{t:t+T}=\mathbb{E}(\textcolor[HTML]{A6662D}{\hat{\mathbf{NL}}}_{t:t+T}|\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L}, \textcolor[HTML]{A6662D}{\mathbf{z}}_{t-L:t+T})
+$$ {#eq-pointforecast}
+
+In recent years, probabilistic methods have become more common for predicting load demands and generation. System operators still address uncertainty and allocate reserves using deterministic forecasts, relying on engineering margins and operating rules informed by historical data. Probabilistic forecasting does not, by itself, introduce risk-based operation. Its main contribution is to provide an explicit, quantified, and context-specific representation of uncertainty, rather than relying on implicit fixed margins. This explicit approach is crucial for decisions that depend on the distribution’s shape, such as setting reserves at a specific exceedance probability or scheduling storage to reduce the risk of constraint violations. The practical value of probabilistic forecasting depends on how well the predictive distribution is calibrated, a topic discussed in the remainder of this chapter.
+
+### DNN-based Forecasting Approaches {#sec-bak-dnn-review}
+
+{{< acr DNN >}} have become popular for power forecasting due to their ability to capture complex nonlinear trends and dependencies between multivariate time series [@beichter2022net; @Huy2022; @Juliean2022; @wang2019probabilistic; @muzaffar2019short]. As a result, the use of {{< acr DNN >}} for power forecasting has surged, with various DNN architectures employed. These include {{< acr RNN >}} like {{< acr LSTM >}} and {{< acr GRNN >}} [@wang2019probabilistic; @muzaffar2019short; @zhang2023highly], as well as transformer-based approaches like {{< acr TFT >}} [@LIM20211748; @Huy2022], Informer [@zhou2021informer], {{< acr PatchTST >}} [@Yuqietal-2023-PatchTST] and {{< acr FEDformer >}} [@pmlr-v162-zhou22g]. Additionally, {{< acr CNN >}}-based architectures like {{< acr TCN >}} [@song2020hourly] and {{< acr TimesNet >}} have been proposed. However, complex {{< acr DNN >}} architectures, such as transformer-based models, may not be practical or efficient for {{< acr LV >}} distribution networks, where scalability is paramount.
+
+In this sense, computational complexity is essential when considering real-world demand forecasting at {{< acr LV >}} distribution substations, where {{< acr DSO >}}s must manage hundreds of substations [@andreadou_distribution_2019]. Thus, it is vital to have forecasting models that train and infer quickly and require few computational resources.
+
+Recent research suggests that simple {{< acr DNN >}} architectures, such as {{< acr MLP >}}, can match the performance of more complex models while remaining computationally efficient. For instance, a study by [@zeng2022transformers] demonstrated that a simple {{< acr MLP >}} architecture with a single linear layer outperformed more complex transformer-based models in net-load forecasting [@challu2022n]. This finding highlights {{< acr MLP >}} as a viable alternative for net-load forecasting in {{< acr LV >}} distribution networks. Recently, a notable trend has emerged towards {{< acr DNN >}} forecasting architectures based on {{< acr MLP >}}, exemplified by models like {{< acr NBEATS >}} [@oreshkin2019n] and {{< acr NHITS >}} [@challu2022n]. These models offer greater computational efficiency while maintaining performance comparable to {{< acr RNN >}} and transformer-based approaches.
+
+Moreover, despite the superiority of {{< acr DNN >}}-based approaches for net-load forecasting, they often do not provide calibrated uncertainty estimates in their predictions compared with traditional probabilistic models. Considering model uncertainty in power forecasting is essential for accurate demand predictions, risk assessment, value-based decision-making, adaptive control, {{< acr DER >}} integration, and market operations. It provides a more comprehensive view of the potential range of demand outcomes and helps {{< acr DSO >}}s and other stakeholders make informed decisions that improve the reliability, efficiency, and resilience of {{< acr LV >}} distribution systems. Various techniques have been proposed to address this issue, as discussed in the following section.
+
+##  Uncertainty Estimation Approaches {#sec-back-uncertainity-approach}
+
+Uncertainty estimation quantifies the uncertainty, or lack of confidence, in predictions made by a {{< acr ML >}} model. This is particularly important in {{< acr ML >}} applications where forecasting errors could have serious consequences. For example, in distributed power systems with high levels of renewable energy, uncertainty in net-load predictions could lead to more conservative actions when deciding whether to increase or decrease non-renewable energy production in response to over- or underestimation of net load [@Jennifer2019]. Accurate uncertainty estimates can help to mitigate these risks and improve the reliability of ML-based decision-making processes [@Jennifer2019; @Tagasovska2018].
+
+Predictive uncertainty can be divided into two categories: 1) model (epistemic) uncertainty and 2) data (aleatory) uncertainty [@Loquercio2020]. Epistemic uncertainty refers to how uncertain the model is when explaining the observed data [@Loquercio2020]. This type of uncertainty can be reduced by providing a sufficient amount of representative training data [@pmlr-v80-teye18a; @Loquercio2020]. Aleatoric uncertainty describes the variance of the conditional distribution of the target variable given the input features [@Loquercio2020]. It arises from the stochastic nature of the observed input features, such as noise or measurement errors.
+
+The common approaches for uncertainty estimation of {{< acr DNN >}}-based forecasting include {{< acr BNN >}}, probabilistic {{< acr DNN >}}, and {{< acr CP >}} as illustrated in @fig-uq-paradigms.
+
+::: {#fig-uq-paradigms layout="[[30,30,30]]"}
+![Parametric](../figures/chapter-2/fig_uq_parametric.svg){#fig-uq-parametric}
+
+![Quantile](../figures/chapter-2/fig_uq_quantile.svg){#fig-uq-quantile}
+
+![Conformal](../figures/chapter-2/fig_uq_conformal.svg){#fig-uq-conformal}
+
+Three uncertainty representations. (a) Parametric models learn $(\mu,\sigma)$ of an assumed density. (b) Quantile regression estimates predictive quantiles directly. (c) Conformal prediction uses $\hat{q}_{1-\alpha}$ to construct intervals with coverage of at least $1-\alpha$.
+:::
+
+### Bayesian Neural Network (BNN) {#sec-sec-bnn-chapter2}
+
+{{< acr BNN >}} are stochastic neural networks trained using a Bayesian approach [@jospin2022hands]. In contrast to deterministic {{< acr DNN >}}s, which are represented by a fixed parameter vector $\textcolor[HTML]{7035B7}{\theta}$ and make point predictions (e.g., $\textcolor[HTML]{A6662D}{\hat{y}}=\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{x})$ for an input $\textcolor[HTML]{A6662D}{\mathbf{x}} \in \textcolor[HTML]{A6662D}{\mathcal{D}}$ ), {{< acr BNN >}}s introduce stochasticity into the model by treating $\textcolor[HTML]{7035B7}{\theta}$ as a random variable. This stochasticity simulates multiple possible models, each associated with a probability distribution $p(\mathbf{\textcolor[HTML]{7035B7}{\theta}})$.
+
+$$
+\textcolor[HTML]{7035B7}{\theta} \sim p(\textcolor[HTML]{7035B7}{\theta})
+$$ {#eq-ch2-4}
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H = \textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T) + \epsilon
+$$ {#eq-ch2-5}
+
+where $\epsilon \sim \mathcal{N}(0, \sigma_{\epsilon})$ is homogeneous noise that accounts for the inherent approximation in $\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}$. This allows BNNs to capture the inherent uncertainty in data.
+
+The stochastic nature of {{< acr BNN >}}s means that they can produce multiple possible predictions for a given input. Rather than being fixed by training, the parameter vector $\textcolor[HTML]{7035B7}{\theta}$ is treated as a random variable with a prior distribution $p(\textcolor[HTML]{7035B7}{\theta})$, which represents beliefs about the parameter values before any data is seen. Learning consists of updating the prior into the posterior $p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}})$ implied by the observed data, which follows from Bayes’ rule:
+
+$$
+p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}}) = \frac{p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})}{p(\textcolor[HTML]{A6662D}{\mathcal{D}})},
+\qquad
+p(\textcolor[HTML]{A6662D}{\mathcal{D}}) = \int p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})\,\mathrm{d}\textcolor[HTML]{7035B7}{\theta} ,
+$$ {#eq-bnn-posterior}
+
+where $p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})$ is the likelihood and $p(\textcolor[HTML]{A6662D}{\mathcal{D}})$ is the marginal likelihood, or evidence. Predictions are then obtained by marginalising over the posterior rather than by evaluating the network at a single parameter setting.
+
+The difficulty is that the evidence $p(\textcolor[HTML]{A6662D}{\mathcal{D}})$ requires an integral over the entire parameter space, which is intractable for any practical network, so the posterior is not available in closed form. Variational inference offers a tractable alternative: the posterior is approximated by a simpler distribution $q(\textcolor[HTML]{7035B7}{\theta})$, chosen from a parametric family, by minimising the Kullback-Leibler divergence $\mathrm{D}_{\mathrm{KL}}\left[q(\textcolor[HTML]{7035B7}{\theta})\,\|\,p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}})\right]$, a divergence measure that quantifies the difference between the approximating distribution and the true posterior [@kingma2016improved].
+
+This divergence cannot be evaluated directly because the evidence is intractable. However, it can be addressed by decomposing the log evidence as follows:
+
+$$
+\log p(\textcolor[HTML]{A6662D}{\mathcal{D}}) = \underbrace{\mathbb{E}_{q}\left[\log p(\textcolor[HTML]{7035B7}{\theta}, \textcolor[HTML]{A6662D}{\mathcal{D}}) - \log q(\textcolor[HTML]{7035B7}{\theta})\right]}_{\textcolor[HTML]{107591}{\mathcal{L}}_{\text{ELBO}}} + \mathrm{D}_{\mathrm{KL}}\left[q(\textcolor[HTML]{7035B7}{\theta})\,\|\,p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}})\right] .
+$$ {#eq-elbow}
+
+Because the divergence is non-negative and $\log p(\textcolor[HTML]{A6662D}{\mathcal{D}})$ does not depend on $q$, the first term lower-bounds the log evidence, and maximising it with respect to $q$ is equivalent to minimising the divergence from the posterior. This quantity is the evidence lower bound:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\text{ELBO}} = \mathbb{E}_{q}\left[\log p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\right] - \mathrm{D}_{\mathrm{KL}}\left[q(\textcolor[HTML]{7035B7}{\theta})\,\|\,p(\textcolor[HTML]{7035B7}{\theta})\right] ,
+$$ {#eq-elbow-objective}
+
+in which the first term rewards fitting the data and the second penalises departure from the prior.
+
+The literature has different approaches to implementing {{< acr BNN >}}, such as variational inference [@blundell2015weight], and dropout-based inference [@gal2016dropout]. Variational inference applies a Gaussian posterior approximation to all or some of the layers of the {{< acr DNN >}}. It uses a variational approximation that combines a mean-field approximation with a Gaussian posterior approximation. The mean-field approximation assumes the weights are independent, simplifying the optimisation. The ELBO objective then becomes:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\text{ELBO}} = \mathbb{E}_{q}\left[\log p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\right] - \sum_{l=1}^{L}\mathrm{D}_{\mathrm{KL}}\left[q(\textcolor[HTML]{7035B7}{\theta}_l)\,\|\,p(\textcolor[HTML]{7035B7}{\theta}_l)\right]
+$$ {#eq-elbow-mlpfvi}
+
+where the mean-field approximation factorises the posterior over layers, $q(\textcolor[HTML]{7035B7}{\theta}) = \prod_{l=1}^{L} q(\textcolor[HTML]{7035B7}{\theta}_l)$, so the divergence from the prior in @eq-elbow-objective becomes a sum over the $L$ variational layers. Each layer has parameters $\textcolor[HTML]{7035B7}{\theta}_l=\{\textcolor[HTML]{7035B7}{\mathbf{W}}_l, \textcolor[HTML]{7035B7}{\mathbf{b}}_l \}$ with a Gaussian posterior $q(\textcolor[HTML]{7035B7}{\theta}_l)=\mathcal{N}\big(\textcolor[HTML]{7035B7}{\theta}_l; \textcolor[HTML]{7035B7}{\boldsymbol{\mu}}_l, \operatorname{diag}(\textcolor[HTML]{7035B7}{\boldsymbol{\sigma}}_l^{2})\big)$ and a Gaussian prior $p(\textcolor[HTML]{7035B7}{\theta}_l)$.
+
+In contrast, dropout-based (MC-dropout) inference extends the {{< acr DNN >}} by adding dropout decoder layers. Dropout is a common regularisation technique in {{< acr DNN >}} to prevent overfitting [@gal2016dropout]. In the context of the MC-dropout method, characterised by a dropout probability denoted as $\pi$, the $q$ distribution takes the following form:
+
+$$
+q(\textcolor[HTML]{7035B7}{\theta}_l) = \prod_{i=1}^{d_{out}} \pi q(\textcolor[HTML]{7035B7}{\theta}_l) + (1-\pi) q(\textcolor[HTML]{7035B7}{\theta}_l)
+$$ {#eq-ch2-10}
+
+To obtain a probabilistic forecast, both variational inference and dropout-based inference run multiple forward passes through the network at test time, with dropout enabled for the latter. This stochastic sampling allows the model to capture the uncertainty in its predictions [@abdar2021review] such that:
+
+$$
+\textcolor[HTML]{7035B7}{\hat{\sigma}} = \sqrt{\sigma_{\textcolor[HTML]{A6662D}{\mathcal{D}}}^2 + \sigma^2_{\epsilon}}
+$$ {#eq-ch2-11}
+
+$$
+\sigma_{\textcolor[HTML]{A6662D}{\mathcal{D}}}  = \sqrt{\sigma_s^2 + \exp(\textcolor[HTML]{A6662D}{\mathbf{z}}_{\epsilon})^2}
+$$ {#eq-ch2-12}
+
+$\sigma_s^2$ is the sample variance defined as:
+
+$$
+\sigma_s^2 = \frac{1}{N-1}\sum_{i=1}^N (\textcolor[HTML]{A6662D}{\hat{y}}_i - \textcolor[HTML]{7035B7}{\hat{\mu}})
+$$ {#eq-ch2-13}
+
+$$
+\textcolor[HTML]{7035B7}{\hat{\mu}} = \frac{1}{N}\sum_{i=1}^N (\textcolor[HTML]{A6662D}{\hat{y}}_i)
+$$ {#eq-ch2-14}
+
+### Parametric distribution Learning {#sec-sec-parametreic-dnn-chapter2}
+
+Uncertainty-aware training in {{< acr DNN >}} is a widely used approach to estimate uncertainty. The {{< acr DNN >}} is trained to not only make predictions but also quantify the associated predictive uncertainty by learning the parameters of a parametric probability distribution [@Choi2020] such as the Gaussian distribution, Gaussian Mixture density networks [@jamgochian2022conditional] or Normalising Flow [@arpogaus2022short; @jamgochian2022conditional].
+
+{{< acr DNN >}} enables straightforward modelling of the full density distribution, capturing complex dependencies among input variables. The distribution parameters are embedded in the neural network’s last layer, and the entire network is trained using state-of-the-art stochastic gradient descent and a maximum-likelihood loss function. In this case, the {{< acr DNN >}} learns the parameters of the defined probability density function (PDF), ensuring that the predicted future values closely follow the true distribution [@Choi2020].
+
+In the power systems domain, several probability density functions commonly model uncertainty in power outputs and demands. The normal (Gaussian) distribution is commonly used to model power demand, while the beta distribution suits {{< acr PV >}} generation. The normal distribution defined in @eq-normal is popular because of its analytic tractability and well-understood properties, especially when data are symmetric and bell-shaped. However, the inherent variability and intermittency of {{< acr PV >}} generation produce net-load distributions that the normal law cannot capture, limiting its effectiveness here.
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}},\textcolor[HTML]{7035B7}{\theta})= \frac{1}{\textcolor[HTML]{7035B7}{\sigma_{\theta}} \sqrt{2\pi}} \exp \left({\frac{-[\textcolor[HTML]{A6662D}{\mathbf{y}} - \textcolor[HTML]{7035B7}{\mu_{\theta}}]^2}{2\textcolor[HTML]{7035B7}{\sigma_{\theta}^2}}} \right)
+$$ {#eq-normal}
+
+The Laplace distribution, also called the double-exponential distribution, is another symmetric distribution commonly used for uncertainty modelling. Unlike the normal distribution, the Laplace distribution assigns more probability mass to the tails, decaying exponentially in $|\textcolor[HTML]{A6662D}{\mathbf{y}}-\textcolor[HTML]{7035B7}{\mu_{\theta}}|$ rather than in its square [@su2013modeling].
+
+For net-load modelling, the Laplace distribution may offer advantages by capturing heavier tails and more accurately representing extreme events. However, its suitability depends on the data characteristics and the application’s specific requirements. Because it is symmetric, the Laplace distribution cannot accommodate skewness; when the conditional distribution of net-load is asymmetric, a skewed or bounded probability family is required.
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}},\textcolor[HTML]{7035B7}{\theta}) = \frac{1}{2\textcolor[HTML]{7035B7}{\sigma_{\theta}}} \exp \left(-\frac{|\textcolor[HTML]{A6662D}{\mathbf{y}} - \textcolor[HTML]{7035B7}{\mu_{\theta}}|}{\textcolor[HTML]{7035B7}{\sigma_{\theta}}} \right)
+$$ {#eq-laplace}
+
+The Cauchy distribution has also been investigated for modelling power demands [@rugema2020cauchy]. Like the Laplace distribution, the Cauchy distribution has heavier tails than the Gaussian distribution. However, it lacks a finite mean and variance, so its location parameter should be interpreted as a median rather than an expectation.
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T,\textcolor[HTML]{7035B7}{\theta}) = \frac{1}{\pi} \left(\frac{\textcolor[HTML]{7035B7}{\sigma_{\theta}}}{(\textcolor[HTML]{A6662D}{\mathbf{y}} - \textcolor[HTML]{7035B7}{\mu_{\theta}})^2 + \textcolor[HTML]{7035B7}{\sigma^2_{\theta}}} \right)
+$$ {#eq-cauchy}
+
+To model arbitrary, potentially complex conditional probability distributions, the {{< acr MDN >}} (Mixture Density Network). The {{< acr MDN >}} represents the conditional distribution as a weighted sum of $K$ Gaussian components, as shown in @eq-mdn. Each component is characterized by its own mean $\textcolor[HTML]{7035B7}{\mu_{\theta}^i}$, standard deviation $\textcolor[HTML]{7035B7}{\sigma_{\theta}^i}$, and mixing coefficient $\pi^i$.
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}}, \textcolor[HTML]{7035B7}{\theta}) = \sum_{i=1}^K \pi^i \mathcal{N}(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{7035B7}{\mu_{\theta}^i,} \textcolor[HTML]{7035B7}{\sigma_{\theta}^i)}
+$$ {#eq-mdn}
+
+The mixing coefficients $\pi^i$ encode the probability of each component and are constrained to be non-negative and sum to one. Compared to single-distribution approaches like the normal or Laplace, the {{< acr MDN >}} excels at capturing multimodal or highly non-Gaussian data, making it suitable for scenarios where the target distribution is complex or exhibits multiple peaks [@Makansi2019].
+
+To overcome the limitations of unbounded distributions in renewable energy systems (RES) forecasting, bounded distributions such as the beta distribution are often preferred [@azad2015analysis; @fernandez2023short]. PV and wind power outputs are inherently constrained between zero and their installed capacities, so they require probability families supported on bounded intervals, unlike the normal, Laplace, or Cauchy distributions. The probability density function (PDF) of the beta distribution, defined for $0\leq \textcolor[HTML]{A6662D}{\mathbf{y}}\leq 1$ with shape parameters $\textcolor[HTML]{7035B7}{\alpha_{\theta}} >0$ and $\textcolor[HTML]{7035B7}{\beta_{\theta}} >0$, is given by:
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}},\textcolor[HTML]{7035B7}{\theta}) = \frac{1}{B(\textcolor[HTML]{7035B7}{\alpha_{\theta}}, \textcolor[HTML]{7035B7}{\beta_{\theta}})}\textcolor[HTML]{A6662D}{\mathbf{y}}^{\textcolor[HTML]{8D5DC5}{\alpha}_{{\textcolor[HTML]{7035B7}{\theta}}}-1} (1-\textcolor[HTML]{A6662D}{\mathbf{y}})^{\beta_{{\textcolor[HTML]{7035B7}{\theta}}}-1}
+$$ {#eq-beta}
+
+where $B(\textcolor[HTML]{7035B7}{\alpha_{\theta}}, \textcolor[HTML]{7035B7}{\beta_{\theta}})$ is the beta function. In practice, this requires normalising the target variable to the $[0,1]$ range during model training and inference. The generalised logit-normal distribution is an alternative bounded family, also used in wind power modelling when bounded support is essential.
+
+The Weibull distribution, whose {{< acr PDF >}} is provided in @eq-weillbull and is defined by a scale parameter $\textcolor[HTML]{7035B7}{\lambda_{\theta}} > 0$ and a shape parameter $\textcolor[HTML]{7035B7}{k_{\theta}} > 0$, is also used in this context. However, since the Weibull distribution is supported on $[0,\infty)$, it is not suitable for modelling conditional distributions in power systems, which are bounded above by the rated system capacity [@Pinson2012].
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}|\textcolor[HTML]{A6662D}{\mathbf{x}},\textcolor[HTML]{7035B7}{\theta}) = \frac{\textcolor[HTML]{7035B7}{k_{\theta}}}{\textcolor[HTML]{7035B7}{\lambda_{\theta}}} \left(\frac{\textcolor[HTML]{A6662D}{\mathbf{y}}}{\textcolor[HTML]{7035B7}{\lambda_{\theta}}}\right)^{\textcolor[HTML]{7035B7}{k_{\theta}}-1} \exp\left[{-(\textcolor[HTML]{A6662D}{\mathbf{y}}/\textcolor[HTML]{7035B7}{\lambda_{\theta}})^{\textcolor[HTML]{7035B7}{k_{\theta}}}}\right]
+$$ {#eq-weillbull}
+
+### Quantile Regression {#sec-sec-quantile-regression-chapter2}
+
+
+
+{{< acr QR >}} is a successful non-parametric approach for uncertainty estimation that has been applied to various time-series forecasting problems [@Kitahara2020], including load forecasting [@zhang_improved_2019; @zhang_improving_2020]. Unlike parametric methods, {{< acr QR >}} can model complex distributions without making any a priori assumptions on the underlying distribution of the data [@Aravkin2014; @dabney18a; @yang2019fully; @Kitahara2020; @NIPS2019_8613] such that;
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}}_H | \textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T)=\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}) \rightarrow \mathbb{R}:= \inf\{x\in \mathbb{R}, \tau \leq \textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{x}) \}
+$$ {#eq-ch2-21}
+
+where $\tau \in [0, 1]$ is a set of $N \times H$ quantile probabilities satisfying:
+
+$$
+{\tau}_{ t}^{1} < {\tau}_{ t}^{2} < \ldots {\tau}_{ t}^{N-1} < {\tau}_{ t}^N
+$$ {#eq-fraction-constraints-bg}
+
+$t=\{1 \ldots H\}$. $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau})$ is $N \times H$ quantile functions characterised by $p(\textcolor[HTML]{A6662D}{\mathbf{x}}\leq \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}))$. For a continuous and strictly monotonically increasing cumulative distribution $\textcolor[HTML]{107591}{F_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{y}}_H| \mathbf{X}=\textcolor[HTML]{A6662D}{\mathbf{x}}): \mathbb{R} \rightarrow [0,1]$ the quantile function $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau})$ of the random variable $\textcolor[HTML]{A6662D}{\mathbf{y}}_H$ is simply the inverse of cumulative distribution: $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau})=\textcolor[HTML]{107591}{F_{\textcolor[HTML]{7035B7}{\theta}}}^{-1}({\tau})$ for all quantile levels $\tau$ [@Hatalis2019ANS; @NIPS2019_8613]. Therefore a non-parametric probabilistic density estimate $p(\textcolor[HTML]{A6662D}{\mathbf{y}}_H | \textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_H)$ can be obtained by gathering a set of $N$ quantile estimates such that:
+
+$$
+p({y}_t | \textcolor[HTML]{A6662D}{\mathbf{x}}_L, {c}_t)  = \{\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{1}),\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{2}) \ldots \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{N})\}
+$$ {#eq-ch2-23}
+
+This allows the quantification of predictive uncertainty using a prediction interval $\mathcal{C}=[\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{L}), \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}({\tau}_{ t}^{U})]$, which gives a lower and an upper bound between which the predictions lie; $L$ and $U$ are the lower and upper quantiles.
+
+The parameters of the {{< acr QR >}} can be optimised by minimising the pinball loss defined as:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\tau}(\epsilon_{\tau}) =\frac{1}{T}\sum_{t=1}^T\sum_{n=1}^N \max \left[ \epsilon_{\tau^t_n}\cdot \tau, (1- \tau) \cdot \epsilon_{\tau^t_n})  \right]
+$$ {#eq-pinball}
+
+where $\epsilon_{{\tau}} = \textcolor[HTML]{A6662D}{y_t}-\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\hat{\tau}_{\textcolor[HTML]{7035B7}{\theta} t})$.
+
+However, the pinball loss is non-differentiable at the origin, as reported in [@Ostrovski2018]. To address this issue, researchers adopt a smooth approximation of the pinball loss, using the Huber function, as defined in @sec-sec-quantile-regression-chapter2:
+
+$$
+\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon_{\tau_t^n})=\begin{cases}
+\frac{1}{2}\epsilon_{\tau_t^n}^2 & \text{if } |\epsilon_{\tau_t^n}|\geq \textcolor[HTML]{8D5DC5}{\kappa}\\
+\textcolor[HTML]{8D5DC5}{\kappa}|\epsilon_{\tau_t^n}| - \frac{1}{2}\textcolor[HTML]{8D5DC5}{\kappa} & \text{if }\epsilon_{\tau_t^n}<0,
+\end{cases}
+$$
+
+::: {#fig-huber-loss layout="[[22,22,22,22]]"}
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0$](../figures/chapter-6/huber_quantile_k0.svg){#fig-kappa0}
+
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0.25$](../figures/chapter-6/huber_quantile_k025.svg){#fig-kappa-0-25}
+
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0.5$](../figures/chapter-6/huber_quantile_k05.svg){#fig-kappa-0-5}
+
+![$\textcolor[HTML]{8D5DC5}{\kappa}=1.0$](../figures/chapter-6/huber_quantile_k1.svg){#fig-kappa-1}
+
+Huber-pinball loss for different value of $\textcolor[HTML]{8D5DC5}{\kappa}$.
+:::
+
+This results in the definition of the Huber quantile loss, which is expressed in @eq-pinball-buber-loss-bg:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\tau}(\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon)) =\frac{1}{T}\sum_{t=1}^T\sum_{n=1}^N |\tau_t^n - \mathbb{I}\{\epsilon_{\tau_t^n}<0\}|\frac{\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon_{\tau_t^n})}{\textcolor[HTML]{8D5DC5}{\kappa}}
+$$ {#eq-pinball-buber-loss-bg}
+
+This loss function scales errors $\epsilon_{\tau^t_n}$ below a threshold $\textcolor[HTML]{8D5DC5}{\kappa}$ based on their magnitude, as illustrated in @fig-huber-loss.
+
+### Conformal Prediction {#sec-sec-2-conformal}
+
+Recent research has shown a growing interest in {{< acr CP >}}, a distribution-free uncertainty estimation method that provides predictive intervals with validity guarantees [@stankeviciute2021conformal; @fontana2023conformal]. {{< acr CP >}} is a probabilistic forecasting technique that constructs valid prediction intervals without assuming anything about the data distribution or the model [@jensen2022ensemble; @zaffran2022adaptive]. Instead, one only needs calibration data that is exchangeable or independent and identically distributed.
+
+As highlighted in [@amoukou2023adaptive], {{< acr CP >}} methods can be broadly divided into two categories: 1) those that involve retraining the model multiple times, and 2) those that use sample splitting, known as split conformal methods.
+
+Compared with full conformal, the split conformal {{< acr SCP >}} approach, also known as {{< acr ICP >}}, is more computationally feasible because it does not require retraining the model. As a result, researchers have paid it attention in recent years.
+
+#### Inductive Conformal Prediction (ICP) {#sec-sub-icp-scp}
+
+{{< acr ICP >}} or simply {{< acr SCP >}} formulates conformal prediction by training a predictive model on a dataset and computing a critical non-conformity score on a calibration dataset to define the width of the prediction interval [@seedat2023improving; @jensen2022ensemble; @zaffran2022adaptive]. The {{< acr SCP >}} involves establishing a conformity score function $\gamma(\textcolor[HTML]{A6662D}{x}, \textcolor[HTML]{A6662D}{y}, c)$ to capture how well a sample conforms to the proper training set [@sun2022copula]:
+
+$$
+\gamma_k = {|\textcolor[HTML]{A6662D}{y_k}-\textcolor[HTML]{7035B7}{\mu_{\theta}}(\textcolor[HTML]{A6662D}{x_k})|}
+$$ {#eq-cqr-score-bg}
+
+The non-conformity score, $\gamma_i$, measures the disagreement between the model’s output and the ground truth in the calibration data $\textcolor[HTML]{A6662D}{\mathcal{D}}_{c}$ independent of the training set [@seedat2023improving]. It assesses the conformity between the calibration’s response values $\textcolor[HTML]{A6662D}{y}$ and the predicted values $\mu$ [@zaffran2022adaptive]. Thus, a larger $\gamma_i$ implies a poorly calibrated model.
+
+Therefore the goal of {{< acr SCP >}} is to obtain a prediction interval $\mathrm{C}_{k+1}$ for a new data point $\textcolor[HTML]{A6662D}{x_{k+1}}$ given the calibration data score $\{\gamma_{0}, \ldots \gamma_{k} \}$ such that
+
+$$
+\mathrm{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=\{y\in \mathbb{R}: \gamma(\textcolor[HTML]{A6662D}{x_{k+1}}, \textcolor[HTML]{A6662D}{y}) \leq \textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}(\textcolor[HTML]{107591}{\hat{F}}_{k+1})\}
+$$ {#eq-ch2-27}
+
+where $\textcolor[HTML]{107591}{\hat{F}}_{k+1}(.)$ is the empirical c.d.f of the samples $\gamma_{1:k} \cup \infty $. $\textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}$ denotes the $1-\textcolor[HTML]{8D5DC5}{\alpha}$-quantile. This is equivalent of finding the $p^{th}$ smallest non-conformity score $\varepsilon$ such that
+
+$$
+\varepsilon=\textcolor[HTML]{107591}{\mathcal{Q}}_{p}\left(\{\gamma_{0}, \ldots \gamma_{k} \}\right)
+$$ {#eq-p-score-bg}
+
+where $p=\left\lceil \frac{(k+1)(1-\textcolor[HTML]{8D5DC5}{\alpha})}{k} \right\rceil$ and $k$ is the size of the calibration set. The $\varepsilon$ threshold is utilised to define the size of the prediction set, which, in its simplest form, is centred on the predicted value such that
+
+$$
+\mathcal{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=[\textcolor[HTML]{7035B7}{\mu_{\theta}}(\textcolor[HTML]{A6662D}{x_{k+1}})\pm\varepsilon]
+$$ {#eq-scp-pi-bg}
+
+As discussed in @sec-sec-2-conformal the {{< acr SCP >}} relies on a $k$ calibration data points $\textcolor[HTML]{A6662D}{\mathcal{D}}_{c}=\{(\textcolor[HTML]{A6662D}{x_1}, \textcolor[HTML]{A6662D}{y_1}), \ldots (\textcolor[HTML]{A6662D}{x_k}, \textcolor[HTML]{A6662D}{y_k}))\}$ under ex-changeability assumption which assumes that the order in which we observe a sequence of random variables $Z_1, Z_2, \ldots, Z_n \in \mathcal{Z}$ doesn’t affect the overall probability distribution [@seedat2023improving; @sun2022copula]. That is, for any permutation $\pi : \{1, 2, \ldots, n\} \rightarrow \{1, 2, \ldots, n\}$ and every measurable set $E \subseteq \mathcal{Z}^n$, we have $$P\left\{(Z_1, Z_2, \ldots, Z_n) \in E\right\} = P\left\{(Z_{\pi(1)}, Z_{\pi(2)}, \ldots, Z_{\pi(n)}) \in E\right\}.$$
+
+Thus, it can shown that for any exchangeable data $\textcolor[HTML]{A6662D}{\mathcal{D}}_{c}$ drawn from a distribution $\mathbb{P}$ and if for a new pair $(\textcolor[HTML]{A6662D}{x_{k+1}}, \textcolor[HTML]{A6662D}{y_{k+1}})$, is still exchangeable, then for any nonconformity score function $\gamma$ the {{< acr SCP >}} is capable of constructing a predictive interval $\mathcal{C}(\textcolor[HTML]{A6662D}{x_{k+1}})$ with marginal coverage [@sun2022copula] such that
+
+$$
+1-\textcolor[HTML]{8D5DC5}{\alpha} \leq \mathbb{P}\left(Y_{k+1}\in \mathrm{C}(\textcolor[HTML]{A6662D}{x_{k+1}}\right) \leq 1 - \textcolor[HTML]{8D5DC5}{\alpha} + \frac{1}{n + 1}
+$$ {#eq-marginal}
+
+It is crucial to understand that {{< acr SCP >}}, as shown in @eq-marginal, provides only marginal coverage assurance with a fixed predictive interval. This means it does not inherently meet the conditional coverage requirements outlined in @eq-conditional [@seedat2023improving; @jensen2022ensemble]. The conditional coverage condition dictates that, for any given point $\textcolor[HTML]{A6662D}{x}$, the probability of $\mathrm{C}(.)$ covering $X_{k+1}=\textcolor[HTML]{A6662D}{x}$ must be no less than $1-\textcolor[HTML]{8D5DC5}{\alpha}$ [@jensen2022ensemble; @amoukou2023adaptive]
+
+$$
+1-\textcolor[HTML]{8D5DC5}{\alpha} \leq \mathbb{P}\left(Y_{k+1}\in \mathrm{C}(\textcolor[HTML]{A6662D}{x_{k+1}}|\textcolor[HTML]{A6662D}{x_{k+1}}=\textcolor[HTML]{A6662D}{x}\right) \leq 1 - \textcolor[HTML]{8D5DC5}{\alpha} + \frac{1}{n + 1}
+$$ {#eq-conditional}
+
+The limitation arises from using a constant correction term $\varepsilon$ across all test samples, as outlined in @eq-scp-pi-bg [@amoukou2023adaptive]. This issue is particularly pronounced for time series data exhibiting strong seasonal and heteroscedastic behaviour. Net-load data is a prime example: the variance in observations reflects the data’s cyclical nature, making some time intervals inherently harder to predict than others. Unfortunately, {{< acr SCP >}} cannot model this variability in uncertainty because it assigns the same uncertainty to all time steps, resulting in overly conservative predictive intervals [@xu2023sequential].
+
+#### Adaptive Conformal Prediction
+
+To address the challenge of {{< acr SCP >}}, researchers have proposed adaptive conformal prediction methods such as {{< acr CRF >}} and {{< acr CQR >}}. These methods predict the conformal score of the forecasting model and use these predictions to adapt the prediction intervals [@seedat2023improving; @zaffran2022adaptive]. Unlike {{< acr SCP >}}, adaptive conformal prediction allows the predictive intervals to be adaptive to the predicted data point. It achieves this by using a separate model alongside the base predictive model to introduce this adaptiveness. This separate model analyses the data point and adjusts the prediction interval accordingly.
+
+One prominent example of local adaptive conformal prediction is {{< acr CQR >}} [@NIPS2019_8613], which combines {{< acr CP >}} and {{< acr QR >}} to construct valid predictive intervals for heteroscedastic data [@jensen2022ensemble]. It inherits the advantages of both {{< acr QR >}} and {{< acr CP >}}: {{< acr QR >}} allows the method to adapt to local variability in the data, and {{< acr CP >}} guarantees valid marginal coverage. The predictive interval for {{< acr CQR >}} is the difference between upper and lower quantile levels defined as:
+
+$$
+\mathcal{C}_{\textcolor[HTML]{8D5DC5}{\alpha}}(\textcolor[HTML]{A6662D}{x}) = [\textcolor[HTML]{107591}{\hat{Q}}^{\tau_{L}}(\textcolor[HTML]{A6662D}{x}), \textcolor[HTML]{107591}{\hat{Q}}^{\tau_{U}}(\textcolor[HTML]{A6662D}{x})]
+$$ {#eq-quantile-width}
+
+where $\textcolor[HTML]{107591}{\hat{Q}}^{\tau_{L}}(\textcolor[HTML]{A6662D}{x})$ and $\textcolor[HTML]{107591}{\hat{Q}}^{\tau_{U}}(\textcolor[HTML]{A6662D}{x})$ are lower and upper quantiles value computed for $\tau_{L} = \frac{\textcolor[HTML]{8D5DC5}{\alpha}}{2}$ and $\tau_{U} = 1 - \frac{\textcolor[HTML]{8D5DC5}{\alpha}}{2}$ quantile fraction.
+
+Unlike the predictive interval for {{< acr SCP >}} in @eq-scp-pi-bg, the {{< acr QR >}} interval width in @eq-quantile-width depends on each specific data point $\textcolor[HTML]{A6662D}{x}$ and can vary significantly from point to point [@jensen2022ensemble]. However, while these {{< acr QR >}} intervals adapt to heteroscedasticity in the data, the actual coverage is not guaranteed to match the designed confidence level $(1 - \textcolor[HTML]{8D5DC5}{\alpha})$. To address this, a similar conformal process discussed in the context of {{< acr SCP >}} (@sec-sub-icp-scp) is applied to this interval. The {{< acr QR >}} predictive interval are conformalized on calibration data using the @eq-cqr-score conformity score.
+
+$$
+\gamma = \max \left[ \textcolor[HTML]{107591}{\hat{Q}}^{\tau_{L}}(\textcolor[HTML]{A6662D}{x}) -\textcolor[HTML]{A6662D}{y}, \textcolor[HTML]{A6662D}{y}-\textcolor[HTML]{107591}{\hat{Q}}^{\tau_{U}}(\textcolor[HTML]{A6662D}{x}) \right]
+$$ {#eq-cqr-score}
+
+Then the $p^{th}$ smallest nonconformity score $\varepsilon$ obtained from the non-conformity scores (@eq-p-score-bg) is used to construct the , the {{< acr CQR >}} predictive interval such that:
+
+$$
+\mathcal{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=[\textcolor[HTML]{107591}{\hat{Q}}^{\textcolor[HTML]{8D5DC5}{\alpha}_{lo}}(\textcolor[HTML]{A6662D}{x_{k+1}})-\varepsilon, \textcolor[HTML]{107591}{\hat{Q}}^{\textcolor[HTML]{8D5DC5}{\alpha}_{up}}(\textcolor[HTML]{A6662D}{x_{k+1}})+\varepsilon]
+$$ {#eq-cqr-pi}
+
+In contrast to {{< acr CQR >}}, the {{< acr CRF >}}, employs a different approach to achieve local adaptivity in prediction intervals. {{< acr CRF >}} leverages scaled residuals to construct these intervals. The core idea lies in estimating the predictive model’s residuals and using this estimate as the conformity score [@amoukou2023adaptive].
+
+The {{< acr CRF >}} method requires the model to be trained to produce not only the base predictor, denoted as $\mu(\textcolor[HTML]{A6662D}{x})$ but also an estimate of the standard deviation, $\sigma(\textcolor[HTML]{A6662D}{x})$. This can be achieved through two main approaches: First, using parametric density estimation in which $\sigma(\textcolor[HTML]{A6662D}{x})$ and $\mu(\textcolor[HTML]{A6662D}{x})$ are treated as parameters of a chosen parametric distribution. The model is then trained to estimate these parameters jointly. Alternatively a non-parametric approach as demonstrated in [@seedat2023improving] can be used. In this case, a separate model, denoted by $\sigma : X \rightarrow \mathbb{R}^+$ is trained specifically to predict the absolute residuals $|\textcolor[HTML]{A6662D}{y}-\mu(\textcolor[HTML]{A6662D}{x})|$.
+
+To enable locally adaptive intervals, {{< acr CRF >}} utilizes a normalized non-conformity function on calibration data $\textcolor[HTML]{A6662D}{\mathcal{D}}_c$. This function is similar to the {{< acr SCP >}} score but with the key difference of including $\sigma(\textcolor[HTML]{A6662D}{x})$ in the denominator (@eq-crf-score-bg).
+
+$$
+\gamma_k = \frac{|\textcolor[HTML]{A6662D}{y_k}-\textcolor[HTML]{7035B7}{\mu_{\theta}}(\textcolor[HTML]{A6662D}{x_k})|}{\sigma(\textcolor[HTML]{A6662D}{x_k})}
+$$ {#eq-crf-score-bg}
+
+The presence of $\sigma(\textcolor[HTML]{A6662D}{x})$ in the denominator allows for the normalization of the non-conformity score for each sample. This normalization accounts for the inherent variability in the residuals across different data points, leading to more adaptive prediction intervals [@amoukou2023adaptive; @seedat2023improving]. Thus the {{< acr CRF >}} prediction interval is given by
+
+$$
+\mathcal{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=[\mu(\textcolor[HTML]{A6662D}{x_{k+1}})\pm\sigma(\textcolor[HTML]{A6662D}{x})\cdot\varepsilon]
+$$ {#eq-crf-pi}
+
+where $\varepsilon$ is $p^{th}$ smallest nonconformity score obtained from the non-conformity scores (@eq-p-score-bg).
+
+## Short-term Net-Load Forecasting Approaches {#sec-back-net-load-approach}
+
+Two principal methodologies are employed in short-term net-load forecasting: disaggregated (additive) and aggregated (integrated) approaches. The disaggregated method involves the decomposition and prediction of the net-load in terms of its constituent parts, such as load demand and {{< acr PV >}} generation. Subsequently, the individual forecasts are merged to estimate the net-load [@wang_data-driven_2018; @zhang2023highly; @kaur2016net; @beichter2022net]. [@zhang2023highly; @kaur2016net; @beichter2022net].
+
+Wang . [@wang2017data] propose a disaggregated probabilistic net-load forecasting method that decomposes the raw net-load into customer demand, {{< acr PV >}} generation, and residual components, forecasting each individually. Toro . [@toro2022net] present an auto-regressive model for estimating PV capacity using historical net-load and meteorological data. In another work, [@Kangping2021], a two-stage decoupled estimation approach is introduced to enhance load demand forecasting in the presence of behind-the-meter PV penetration. Sreekumar . [@sreekumar2018gumbel] present a novel additive net-load forecasting method with uncertainty estimation using a Gumbel copula model at the micro-grid level. However, like other additive approaches, the proposed method relies on accurate {{< acr PV >}} power data, which may be difficult or expensive to acquire in practice [@zhang2023highly]. A recent study by [@Shuya2023] demonstrates that disaggregated net-load forecasting can be achieved by leveraging a limited amount of observable {{< acr PV >}}.
+
+On the contrary, integrated methods exclusively rely on historical net-load data and other exogenous variables that impact {{< acr RES >}} and power demands to predict the future net-load. These forecasting methods assume that changes in the net-load are closely linked to variations in {{< acr RES >}} generation and power demands [@sreekumar2018gumbel]. Numerous studies in recent literature have proposed various integrated forecasting methods, as evidenced by research such as those mentioned in [@kaur_net_2016; @chu2017net; @van2018probabilistic; @sun2019using; @kobylinski_high-resolution_2020; @browell_probabilistic_2021; @beichter2022net; @zhang2023highly].
+
+In the studies conducted by Kaur et al. [@kaur2016net; @beichter2022net], a comparative analysis is conducted between additive and integrated net-load forecasting strategies employing {{< acr SVR >}} [@kaur2016net; @beichter2022net], Autoregressive [@kaur2016net], and {{< acr DNN >}} [@beichter2022net] models. The results demonstrate the superior performance of the integrated model compared to the additive model.
+
+Van et al. [@van2018probabilistic] investigated the application of the parametric Gaussian distribution and {{< acr QR >}} in estimating uncertainty in integrated net-load forecasting. Their findings indicate that the parametric Gaussian processes achieve accurate and well-calibrated predictive uncertainty, outperforming {{< acr QR >}} in scenarios with limited training data. However, it is essential to note that the validation was conducted using a synthetic substation dataset derived from aggregated building net-load.
+
+In the work by Browell et al. [@browell_probabilistic_2021], the authors utilize the Generalized Pareto Distribution with a time-varying scale parameter to effectively model the tails of net-load predictive distributions.
+
+The literature therefore suggests that net-load forecasting benefits from decomposing or conditioning on {{< acr PV >}} generation, while revealing two limitations that motivate the work in @sec-chap-chapter3. First, most studies evaluate models on a single dataset or network, leaving the robustness of additive and integrated formulations, and the choice of exogenous and calendar features, largely unexplored across network types and {{< acr DER >}} penetrations. Although [@van2018probabilistic] explicitly acknowledges this limitation for its synthetic substation dataset, it extends to much of the literature reviewed here. Second, feature and model selection are typically justified by forecast accuracy alone, with limited comparison of alternative relevance measures. @sec-chap3-meter-analysis addresses this gap by assessing exogenous-variable importance using multiple relevance criteria and validating the resulting feature set across two datasets with contrasting climates and {{< acr DER >}} compositions.
+
+## Evaluating Probabilistic Forecasts {#sec-sec-prob-eval}
+
+
+
+To systematically assess probabilistic forecasts, researchers employ a range of statistical metrics. These include distributional scores such as the {{< acr CRPS >}} and pinball loss, interval-based measures like the {{< acr PICP >}} and {{< acr NMPI >}}, and graphical diagnostics including reliability diagrams. The choice of metric depends on how uncertainty is represented in the forecast: some methods provide a complete continuous distribution, while others generate prediction intervals $\mathcal{C}$, specifying bounds within which the future value is expected to fall (see @fig-prediction-interval-labels). As a result, not all probabilistic metrics are universally applicable; some are designed for full distributions, others for intervals.
+
+A prediction interval estimates the range within which a future observation is expected to fall with a specified probability. This concept is fundamental to interval-focused probabilistic forecasting and underlies many of the metrics discussed in this section. A useful prediction interval must satisfy two foundational conditions: validity and efficiency. Validity, also known as coverage or calibration, requires that the interval contains the outcome at exactly the intended rate. For a central $1-\textcolor[HTML]{8D5DC5}{\alpha}$ interval, this requirement is formalised as follows:
+
+$$
+\mathbb{P}\left(Y_{k+1} \in \mathcal{C}(\textcolor[HTML]{A6662D}{x_{k+1}})\right) = 1-\textcolor[HTML]{8D5DC5}{\alpha} ,
+$$ {#eq-cc-calibration}
+
+An interval that covers the outcome 99 % of the time when $1-\textcolor[HTML]{8D5DC5}{\alpha} = 0.90$ is not better calibrated than one covering it 90 % of the time. Instead, it is miscalibrated in the conservative direction, achieving higher coverage at the cost of increased width, which imposes a cost on the decision-maker. Coverage should be considered a target to achieve, not a quantity to maximise.
+
+Efficiency, or sharpness, refers to the width of the prediction interval and reflects the concentration or narrowness of the predictive distribution. It is commonly quantified by the expected width (or length) of the interval, $\mathbb{E}_{X}\left[|\mathcal{C}(X)|\right]$. Among valid (well-calibrated) forecasts, a narrower interval is preferable because it provides more precise guidance for decision-making. Notably, validity and efficiency are not symmetric, and this asymmetry underpins the modern principles of probabilistic forecast evaluation.
+
+Gneiting et al. [@gneiting2007probabilistic] articulate this principle as maximising sharpness subject to calibration. Calibration is a property to be verified; only among calibrated forecasts does sharpness serve as a ranking criterion. A metric that trades off calibration and sharpness, allowing a forecast to compensate for miscalibration with narrowness, reverses this intended ordering.
+
+A prediction interval can nonetheless be valid and efficient while its central forecast consistently deviates from the outcome [@Davydenko2013], resulting in poor decision support despite a well-behaved interval. In this context, accuracy refers to how close the central forecast is to the observed outcome, capturing how closely the predicted values match the actual values. Therefore, an evaluation that simultaneously addresses validity, efficiency, and accuracy is desirable.
+
+::: {#fig-prediction-interval-labels layout="[[31,31,31]]"}
+![Over-confident](../figures/chapter-2/fig_interval_overconfident.svg){#fig-interval-overconfident}
+
+![Valid and efficient](../figures/chapter-2/fig_interval_calibrated.svg){#fig-interval-calibrated}
+
+![Conservative](../figures/chapter-2/fig_interval_conservative.svg){#fig-interval-conservative}
+
+Examples of interval calibration at a nominal coverage of $1-\alpha=0.90$. Hollow markers indicate covered outcomes and filled markers indicate misses; {{< acr PICP >}} is estimated over 120 days. (a) Overconfident interval ($\text{PICP}=0.54$). (b) Well-calibrated and efficient interval ($\text{PICP}=0.90$). (c) Conservative interval with unnecessary width ($\text{PICP}=1.00$).
+:::
+
+The {{< acr PICP >}}, defined in @eq-picp, measures the proportion of times that the observed value falls within the predicted interval [@Rodrigues2020; @Tagasovska2018].
+
+$$
+\mathrm{PICP} = \frac{1}{H}\sum_{t=1}^H
+    \mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C} = [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\right)
+$$ {#eq-picp}
+
+where
+
+$$
+\mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C}\right)=
+    \begin{cases}
+        0, & \textcolor[HTML]{A6662D}{y_t} \notin [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\\
+        1, & \textcolor[HTML]{A6662D}{y_t} \in [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]
+    \end{cases}
+$$ {#eq-ind}
+
+In this context, $\mathcal{C}^U_{t}$ and $\mathcal{C}^L_{t}$ denote the upper and lower bounds of the predictive interval, respectively, and $\mathbb{I}(\cdot)$ represents the indicator function as defined in @eq-ind.
+
+In contrast, the {{< acr NMPI >}}, as given in @eq-nmpi, evaluates the median width (sharpness) of the prediction interval [@Rodrigues2020; @Tagasovska2018].
+
+$$
+\mathrm{NMPI} = \frac{1}{R}\,\textcolor[HTML]{107591}{\mathrm{median}}\left(\mathcal{C}_d\right)
+$$ {#eq-nmpi}
+
+Here, $\mathcal{C}_d=\left\{\mathcal{C}^U_{1}-\mathcal{C}^L_{1}, \ldots, \mathcal{C}^U_{H}-\mathcal{C}^L_{H}\right\}$ represents the set of interval widths, $H$ denotes the forecasting horizon, and $R=\max\left\{\textcolor[HTML]{A6662D}{y_1}, \ldots, \textcolor[HTML]{A6662D}{y_H}\right\}$ is the range of the true values. The {{< acr NMPI >}} is reported as a median width throughout this thesis; it is therefore a descriptive statistic rather than a score, and is labelled as such wherever it appears.
+
+A well-calibrated model demonstrates $\mathrm{PICP} \approx 1-\textcolor[HTML]{8D5DC5}{\alpha}$, along with the smallest {{< acr NMPI >}} consistent with this coverage. Neither metric constitutes a proper scoring rule. A scoring rule $S(P,\textcolor[HTML]{A6662D}{y})$ maps a forecast distribution and a single realisation to a number, and propriety is a statement about $\mathbb{E}_{y\sim Q}\left[S(P,\textcolor[HTML]{A6662D}{y})\right]$ being optimised at $P=Q$ [@gneiting2007strictly]; the {{< acr PICP >}} and the {{< acr NMPI >}} are instead computed over a sample rather than for individual observations, and each can be trivially optimised in isolation. An excessively wide interval drives the {{< acr PICP >}} to unity, while an excessively narrow one drives the {{< acr NMPI >}} to zero.
+
+The {{< acr PICP >}} and the {{< acr NMPI >}} are also inversely related: reducing the {{< acr NMPI >}} often lowers the {{< acr PICP >}}, and vice versa. For example, an excessively wide interval trivially achieves near-perfect coverage but fails to provide useful information about model uncertainty. To address this limitation, the {{< acr CWC >}} integrates both coverage and sharpness into a single evaluative framework [@Zhang2020; @Khosravi2011]:
+
+$$
+\mathrm{CWC} = \mathrm{NMPI} + \textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{PICP}}}\,
+    e^{\left(-\gamma\left|\mathrm{PICP}-\textcolor[HTML]{8D5DC5}{\alpha}\right|\right)}
+$$ {#eq-cwc}
+
+where $\textcolor[HTML]{8D5DC5}{\alpha}$ is the predetermined confidence level and $\gamma$ is the penalty parameter:
+
+$$
+\gamma =
+    \begin{cases}
+        0 & \text{ if } \mathrm{PICP}\geq \textcolor[HTML]{8D5DC5}{\alpha}\\
+        1 & \text{ otherwise}
+    \end{cases}
+$$ {#eq-cwc-gamma}
+
+Because it treats coverage and width as separable rewards, each independently improvable, the {{< acr CWC >}} is not a proper scoring rule: a forecast can purchase a better {{< acr CWC >}} by narrowing its interval past the point of calibration. Its behaviour additionally depends on the user-defined penalty weighting, which limits its interpretability across datasets.
+
+Beyond the {{< acr CWC >}}, alternative approaches such as the {{< acr WS >}} [@8453025] combine coverage and sharpness into a strictly proper scoring rule, defined as
+
+$$
+\mathrm{WS}_t=
+    \begin{cases}
+        \delta_t & \text{ if } \mathcal{C}^L_{t} \leq \textcolor[HTML]{A6662D}{y_t} \leq \mathcal{C}^U_{t}\\[2pt]
+        \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\mathcal{C}^L_{t}-\textcolor[HTML]{A6662D}{y_t}\right)
+            & \text{ if } \textcolor[HTML]{A6662D}{y_t} < \mathcal{C}^L_{t}\\[2pt]
+        \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\textcolor[HTML]{A6662D}{y_t}-\mathcal{C}^U_{t}\right)
+            & \text{ if } \textcolor[HTML]{A6662D}{y_t} > \mathcal{C}^U_{t}
+    \end{cases}
+$$ {#eq-ws}
+
+where $\delta_t = \mathcal{C}^U_{t} - \mathcal{C}^L_{t}$ is the interval width.
+
+The {{< acr WS >}} is a strictly proper scoring rule for the $\textcolor[HTML]{8D5DC5}{\alpha}/2$ and $1-\textcolor[HTML]{8D5DC5}{\alpha}/2$ quantile pair [@gneiting2007strictly]: its expectation is minimised precisely when the forecast interval matches the true one. The factor $2/\textcolor[HTML]{8D5DC5}{\alpha}$ is not arbitrary but is the exact ratio at which width and mis-coverage must be traded for propriety to hold.
+
+The {{< acr CRPS >}}, formally defined in @eq-crps, quantifies the discrepancy between the predicted cumulative distribution and the observed outcome. It is calculated as the integral of the squared difference between the predicted {{< acr CDF >}} and the empirical {{< acr CDF >}}. Notably, the {{< acr CRPS >}} attains its minimum value when the predicted distribution perfectly aligns with the empirical distribution of observations, thus serving as a comprehensive measure of forecast accuracy [@ZHANG20191395].
+
+$$
+\mathrm{CRPS} = \frac{1}{T}\sum_{t=1}^T \int_{-\infty}^{\infty}
+    \left(\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t) - \mathbb{I}\{\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}\}\right)^2
+$$ {#eq-crps}
+
+where $\mathbb{I}\{\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}\}$ is the indicator function, which is $1$ if $\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}$ and $0$ otherwise. $\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t)$ is a {{< acr CDF >}} defined as $\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t)=\int_{-\infty}^{\textcolor[HTML]{A6662D}{y_t}} p(\textcolor[HTML]{A6662D}{y})\,dy$, and $p(\textcolor[HTML]{A6662D}{y_t})$ is the {{< acr PDF >}} of $\textcolor[HTML]{A6662D}{y}$.
+
+Complementing the {{< acr CRPS >}}, the pinball loss offers a tailored approach for evaluating quantile forecasts. By penalising deviations asymmetrically depending on the quantile of interest, the pinball loss provides nuanced feedback on the accuracy of probabilistic predictions across different parts of the distribution. It is defined as:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}\left(\rho_{\tau}(\xi)\right) = \frac{1}{T}\sum_{t=1}^T \rho_{\tau}\left(\xi^{\tau}_{t}\right)
+$$ {#eq-pin-ball}
+
+where $\rho_{\tau}\left(\xi^{\tau}_{t}\right) = \left|\tau - \mathbb{I}\{\xi<0\}\right|$ and $\xi^{\tau}_{t} = \left(\textcolor[HTML]{A6662D}{y_t} - \textcolor[HTML]{A6662D}{\hat{y}}_t^{\tau}\right)$.
+
+The {{< acr CRPS >}} and the pinball loss focus on the full predictive distribution or on specific quantiles. In addition to these quantitative metrics, graphical diagnostics such as the reliability diagram [@ZHANG20191395] offer intuitive visualisations of forecast calibration and sharpness. The reliability diagram plots predicted probabilities against observed.
+
+::: {#fig-qqplot layout="[[30,30,30]]"}
+![{{< acr PIT >}}](../figures/chapter-2/fig_pit_construction.svg){#fig-pit-construction}
+
+![Reliability diagram](../figures/chapter-2/fig_reliability.svg){#fig-reliability}
+
+![{{< acr PIT >}} histograms](../figures/chapter-2/fig_pit.svg){#fig-pit-histograms}
+
+Calibration diagnostics across the predictive distribution. (a) The {{< acr PIT >}} maps outcomes through the predictive {{< acr CDF >}}, $u=F(y)$; calibrated forecasts yield a uniform distribution on $[0,1]$. (b) Reliability diagrams compare empirical and nominal coverage at all levels. (c) {{< acr PIT >}} histograms reveal under-dispersion (U-shape), over-dispersion (central hump), and calibration (flat). Together, these diagnostics assess calibration beyond a single nominal coverage level.
+:::
+
+where $p(\textcolor[HTML]{A6662D}{x})$ is the {{< acr PDF >}} of $\textcolor[HTML]{A6662D}{x}$. The probability predictions are considered reliable when the {{< acr PIT >}} values follow a uniform distribution between $0$ and $1$.
+
+While reliability diagrams and {{< acr PIT >}} histograms provide visual assessments, formal hypothesis tests offer statistical rigour by allowing calibration to be quantified with a $p$-value. For example, the Kupiec proportion-of-failures test [@kupiec1995techniques] evaluates unconditional coverage by comparing the observed exceedance rate against the nominal level $\textcolor[HTML]{8D5DC5}{\alpha}$ using a likelihood ratio test with a $\chi^2_1$ null distribution.
+
+### Net-load Forecasting Datasets
+
+Access to public datasets is vital for researchers designing, testing, and benchmarking high-performance forecasting algorithms for LV substations. However, most LV datasets used in research papers are not openly available, which can hinder replication or building on the research. As a result, most of the existing research has been benchmarked on hypothetical {{< acr LV >}} networks generated from aggregated smart-meter data rather than actual datasets [@gilbert2023probabilistic].
+
+A recent review [@Haben2021] found that of 221 articles, only 52 (56 %) used publicly available datasets. Moreover, within this group, over 42 % of the papers benchmarked their results on a single dataset with a sample size of less than two years. The limited availability of public, free datasets for {{< acr LV >}} distribution networks remains a challenge for researchers.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\begin{landscape}
+```
+:::
+
+| **Dataset** | **Location** | **Parameters** | **Data Rate** | **Duration** | **Licence** | **PV Data** | **Weather Data** | **Customers** |
+|:--|:--|:--|:--|:--|:--|:--|:-:|:-:|
+| {{< acr SPS-UK >}}[@Borghini2021]^[<https://zenodo.org/record/5500457>, DOI: <https://doi.org/10.5281/zenodo.5500457> (accessed 2023).]<span></span> | UK | Demand in MW | 30 min. | Nov 2017-July 2020 | Public | Yes | Yes | NA |
+| {{< acr MLVS-PT >}}^[Unpublished project dataset; no {{< acr DOI >}} is available. Data can be made available from the authors upon reasonable request.]<span></span> | Portugal | P (kW), Q, I, V, PF | 1 min. | Jan 2019-July 2022 | N/A | Yes | Yes | 100 |
+| Ausgrid substation^[https://www.ausgrid.com.au/Industry/Our-Research/Data-to-share/Solar-home-electricity-data (accessed 2023)]<span></span>[@van2018probabilistic] | Australia | P (MW) | 15 min. | 2015-2022 | NA | No | No | 225 |
+| {{< acr NTVV-substation >}}[@haben_review_2021] | UK |  | 4 secs. | May 2013-March 2017 | Open Access | No | No | 316 |
+| {{< acr HDF >}} [@Nespoli2020] | Switz. | P(MW),Q,I, V, THD | 10 min. | 1year | CC BY 4.0 | No | Yes | 24 |
+| {{< acr IDST-USA >}} [@bu2019time]^[http://wzy.ece.iastate.edu/Testsystem.html (accessed 2023)]<span></span> | USA | Grid data | 1 hour | 1Year | Free access | Yes | No | 240 |
+
+: Public data-set for {{< acr LV >}} substation net-load forecasting. Note NA: Not Available. {#tbl-dataset tbl-colwidths="[15, 9, 14, 10, 14, 8, 8, 12, 10]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\end{landscape}
+```
+:::
+
+Recently, researchers have been increasing interest in sharing datasets. Several open-access datasets have become available, which are relevant for {{< acr LV >}} substation forecasting research. These include the {{< acr SPS-UK >}} [@Borghini2021], Ausgrid^[https://www.ausgrid.com.au/Industry/Our-Research/Data-to-share/Solar-home-electricity-data (accessed 2023)] [@van2018probabilistic], {{< acr NTVV-substation >}}[@haben_review_2021], {{< acr HDF >}} [@Nespoli2020], the Zone substation data ^[https://www.evoenergy.com.au/about-us/about-our-network/zone-substation-data (accessed 2023)], Ausgrid substation data ^[https://www.ausgrid.com.au/Industry/Our-Research/Data-to-share/Distribution-zone-substation-data (accessed 2023)] as summarised in @tbl-dataset.
+
+Researchers also utilise power-flow simulation tools to generate near-realistic datasets for {{< acr LV >}} distribution such as {{< acr IDST-USA >}}. These simulations create synthetic datasets that capture the complexities and dynamics of the {{< acr LV >}} distribution system. Such approaches have been demonstrated in studies like those presented in [@Sperstad2023; @Meinecke2020a; @bu2019time; @panossian2021synthetic].
+
+### Overview of Datasets and Concepts Used in the Thesis {#sec-back-overview-of-concepts}
+
+This section provides a summary of the key concepts and datasets employed throughout this thesis as tabulated in @tbl-conecpts.
+
+|  |  | [**RQ1**]{.c-rqone} | [**RQ2**]{.c-rqtwo} | [**RQ3**]{.c-rqthree} | [**RQ4**]{.c-rqfour} |  |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|
+| **Concept** |  | **Ch. 3** | **Ch. 4** | **Ch. 5** | **Ch. 6** | **Ch. 7** |
+| Dataset | {{< acr MLVS-PT first_use=false >}} | [●]{.c-rqone} | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | {{< acr SPS-UK first_use=false >}} | [●]{.c-rqone} | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} |  |
+|  | {{< acr DSS-EU first_use=false >}} | [●]{.c-rqone} |  |  |  | [●]{.c-rqfour} |
+|  | {{< acr DSS-UK first_use=false >}} |  |  |  |  | [●]{.c-rqfour} |
+|  | {{< acr DSS-US first_use=false >}} |  |  |  |  | [●]{.c-rqfour} |
+|  | Synthetic net load | [●]{.c-rqone} |  |  |  |  |
+| Forecasting setting | Deterministic | [●]{.c-rqone} | [●]{.c-rqtwo} |  |  |  |
+|  | Probabilistic | [●]{.c-rqone} |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | Single-target | [●]{.c-rqone} | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} |  |
+|  | Multi-target ({{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, {{< acr V first_use=false >}}) |  |  |  |  | [●]{.c-rqfour} |
+| Backbone | {{< acr MLPF first_use=false >}} |  | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | {{< acr MLPGAM first_use=false >}} |  |  |  | [●]{.c-rqthree} |  |
+| Uncertainty estimation | Quantile regression |  |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | {{< acr FPQR first_use=false >}} |  |  | [●]{.c-rqthree} |  | [●]{.c-rqfour} |
+|  | Parametric density |  |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | Bayesian neural network |  |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | Conformal prediction |  |  |  | [●]{.c-rqthree} |  |
+|  | Empirical copula |  |  |  |  | [●]{.c-rqfour} |
+| Evaluation | Point metrics ({{< acr NRMSE first_use=false >}}, {{< acr MAE first_use=false >}}) | [●]{.c-rqone} | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | Probabilistic metrics ({{< acr CRPS first_use=false >}}, {{< acr WS first_use=false >}}, {{< acr PICP first_use=false >}}) | [●]{.c-rqone} |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | {{< acr CWE first_use=false >}} | [●]{.c-rqone} |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | Multivariate scores ({{< acr EnS first_use=false >}}, {{< acr VS first_use=false >}}, {{< acr BS first_use=false >}}) |  |  |  |  | [●]{.c-rqfour} |
+|  | {{< acr DM first_use=false >}} test and {{< acr MCS first_use=false >}} | [●]{.c-rqone} | [●]{.c-rqtwo} | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+| Analysis | Rank-fusion feature selection | [●]{.c-rqone} |  | [●]{.c-rqthree} | [●]{.c-rqthree} | [●]{.c-rqfour} |
+|  | {{< acr DER first_use=false >}} penetration |  |  |  |  | [●]{.c-rqfour} |
+
+: Datasets, forecasting settings, methods, and evaluation concepts used in each chapter. @sec-chap-back introduces all of them; a mark shows each chapter in which a concept is applied, coloured by the research question that the chapter addresses, as in @fig-research-design. {#tbl-conecpts tbl-colwidths="[23, 29, 9, 9, 9, 9, 9]"}
+
+This research uses the two main datasets, {{< acr MLVS-PT >}} and {{< acr SPS-UK >}}, to evaluate and validate the proposed net-load forecasting methods. These datasets serve as benchmarks for assessing the performance and suitability of the forecasting methods investigated in the thesis. {{< acr MLVS-PT >}} is the primary dataset and the main focus of the research. The {{< acr SPS-UK >}} dataset to evaluate the generalizability of the results.
+
+The {{< acr MLVS-PT >}} is a real-world {{< acr LV >}} distribution dataset comprising net-load and weather variables from March 2019 to July 2022 for a secondary substation located in a rural area on Madeira Island, Portugal. This substation has a transformer with an apparent power of 250 kVA, connected in delta-wye, which transforms the voltage from the transmission grid (6.6 kV) to the distribution grid (400 V). In addition to net load, the record contains three-phase measurements {{< acr P >}}, {{< acr Q >}}, and {{< acr V >}} at the substation; this multi-target version is referred to as {{< acr MLVS-PT >}} 3Phase in @sec-chap-multi-target. {{< acr MLVS-PT >}} is an unpublished project dataset collected as part of this research and is not archived with a {{< acr DOI >}}; it can be made available from the authors upon reasonable request.
+
+The transformer feeds a {{< acr LV >}} voltage distribution board with five outputs that distribute electricity throughout the public grid, supplying around 100 customers, primarily domestic, small businesses, and agricultural facilities. The net-load data is metered at 1-minute intervals in each phase. We source weather data from Solcast [@solcast_solcast_2021] using the substation’s geographical coordinates, available at 30-minute resolution. Therefore, we downsampled the historical net load to 30-minute intervals to match the data resolution.
+
+The {{< acr SPS-UK >}}[@Borghini2021] dataset was used in the Western Power Distribution Presumed Open Data competition in 2021 and is publicly available at Zenodo^[<https://zenodo.org/record/5500457>, DOI: <https://doi.org/10.5281/zenodo.5500457> (accessed 2023).]. It integrates distribution network demand, {{< acr PV >}} generation, and weather information for a primary substation situated in Plymouth, UK ^[https://www.nationalgrid.co.uk/pod-data-science-challenge]. The load demands and PV generation are recorded in MW at 30-minute intervals from November 2017 to July 2020. The net-load is derived by subtracting {{< acr PV >}} generation from load demand. Weather data, acquired through MERRA-2^[https://github.com/emilylaiken/merradownload], is linearly interpolated to align with the 30-minute resolution of {{< acr PV >}} and load demand.
+
+{{< acr SPS-UK >}} contains weather variables the solar irradiance in W m⁻² and instantaneous surface temperature (°C) for the six nearby weather stations extracted using MERRA-2^[https://github.com/emilylaiken/merradownload]. The weather data is sampled at a 60-minute resolution and spans between January 2015 and July 2020. It also includes PV surface temperature. We linearly interpolated the solar irradiance and temperature data to 30 minutes, matching the {{< acr PV >}} and load demand resolution.
+
+@fig-net-load-pdf shows the net-load {{< acr PDF >}} for the two datasets. For the {{< acr MLVS-PT >}} in @fig-pt-kde the distribution exhibits a peak around 20 kW, with tails extending towards lower and higher values. Notably, the tails in 2020 and 2021 appear shorter compared to 2019. This suggests a trend towards higher and less variable power demand, likely due to shifts in consumer behaviour during the COVID-19 lockdowns in 2020 and 2021.
+
+::: {#fig-net-load-pdf layout="[[35,35]]"}
+![](../figures/chapter-3/PT_net_load_distribution_kde.svg){#fig-pt-kde}
+
+![](../figures/chapter-3/UK_net_load_distribution_kde.svg){#fig-uk-kde}
+
+The net-load PDF for the two MLVS-PT and SPS-UK datasets. (a) The net-load distribution for 2019-2021. (b) Net-load distribution for 2019-2021.
+:::
+
+In contrast, the {{< acr SPS-UK >}} distribution in @fig-uk-kde peaks around 2 MW, indicating that this net-load value is the most frequent. The tails extending towards lower and higher net-load values suggest that the substation also experiences periods of lower and higher demand. However, these events are less frequent compared to the peak net-load.
+
+Interestingly, the hourly net-load profiles presented in @fig-net-load-duck-curve in both datasets (@fig-pt-duck and @fig-uk-duck) exhibit the classic “duck-curve” shape. This shape features a pronounced midday “belly” due to high solar generation coinciding with low demand, followed by a sharp evening rise when solar drops and demand increases.
+
+::: {#fig-net-load-duck-curve layout="[[40,40]]"}
+![](../figures/chapter-3/PT_net_load_distribution_per_hour.svg){#fig-pt-duck}
+
+![](../figures/chapter-3/UK_net_load_distribution_per_hour.svg){#fig-uk-duck}
+
+The net-load duck-curve for the MLVS-PT and SPS-UK datasets. (a) The hour-net-load power. (b) The hour-net-load power.
+:::
+
+This further strengthens the connection between daylight hours and net-load consumption observed in @fig-net-load-heat-map. For instance, for {{< acr MLVS-PT >}} the heatmap in @fig-pt-heatmap, the cooler colors (lower net-load) prevail during night and day (from 00 to 18 hours), while warmer colors (higher net-load) dominate during the evening between (from 18 to 238hours) confirming the general duck-curve behavior. The heatmap also reveals seasonal variations in net load. Considering {{< acr SPS-UK >}} heatmap in @fig-uk-heatmap, we see a trend of higher net loads during the winter months, as indicated by the darker colors in the winter season rows. This suggests a potential correlation between colder weather and increased demand for heating, resulting in higher net loads at the substation during the winter months
+
+::: {#fig-net-load-heat-map layout="[[75],[75]]"}
+![](../figures/chapter-3/PT_net_load_heatmap.svg){#fig-pt-heatmap}
+
+![](../figures/chapter-3/UK_net_load_heatmap.svg){#fig-uk-heatmap}
+
+Net-load heat maps illustrating the variation in net-load over time, with peaks and valleys corresponding to changes in power demand. (a) shows the net-load heat map for the MLVS-PT data from 2019 to 2021, while (b) presents the heat map for the SPS-UK data from 2018 to 2020.
+:::
+
+### Simulated Multi-Target Records {#sec-back-simulated-records}
+
+None of the datasets reviewed in @tbl-dataset provides active power, reactive power, and voltage simultaneously at an {{< acr LV >}} secondary substation across varying levels of {{< acr EV >}} and {{< acr PV >}} adoption, which is the combination required by @sec-chap-multi-target. Consequently, publicly available datasets cannot support controlled evaluation of multi-target forecasting methods as {{< acr DER >}} penetration increases.
+
+To address this limitation, we perform time-series power-flow simulations on published distribution-network models, following an approach widely used to generate reference datasets in distribution-system research [@Meinecke2020a; @Sperstad2023; @panossian2021synthetic]. This process produces the three datasets summarised in @tbl-simulated-datasets.
+
+In addition to providing active power, reactive power, and voltage simultaneously, the simulation framework enables controlled variation of network conditions, {{< acr DER >}} penetration levels, and voltage-control strategies while preserving physical feasibility. Because the power-flow equations generate all quantities, each observation corresponds to a valid network operating state, providing information that cannot be inferred directly from measured records alone. The following sections describe the simulation methodology, the resulting datasets, and the steps taken to establish their physical plausibility.
+
+#### Simulation Methodology
+
+All simulations are performed in OpenDSS^[<https://www.epri.com/pages/sa/opendss>] using time-series power-flow analysis at 30-minute resolution over one calendar year. Individual customers, {{< acr PV >}} systems, and {{< acr EV >}} chargers follow independent time-varying profiles, allowing network conditions to evolve realistically throughout the simulation horizon [@bu2019time]. Power-flow convergence is verified at every timestep and reported for each scenario. The inverter control loop is damped, and its iteration limit is increased where necessary, since undamped controllers may exceed the iteration limit while still reporting a solved power flow, yielding physically meaningless reactive-power values.
+
+Forecast targets are recorded at the transformer {{< acr LV >}} busbar, where {{< acr DSO plural=true >}} typically monitor network conditions and state-estimation systems receive measurements. Active power, reactive power, and voltage constitute the primary forecasting targets. In addition, we retain apparent power, power factor, irradiance, air temperature, and the minimum customer-terminal voltage to support subsequent operational analyses.
+
+Voltage compliance is assessed at customer supply terminals, consistent with the requirements of EN 50160 [@CENELEC50160] and ANSI C84.1 [@ANSI84]. Consequently, we record the minimum, fifth-percentile, and maximum customer-terminal voltages at every timestep. The fifth percentile is retained because EN 50160 defines compliance in terms of percentile-based voltage performance over an observation period rather than as an instantaneous constraint.
+
+For all {{< acr DER >}} studies, penetration is defined as the fraction of customers equipped with a given technology, following established hosting-capacity practice [@Fachrizal2021]. Customer assignment and device sizing are generated using a fixed random seed, ensuring that the same households host {{< acr PV >}} systems and {{< acr EV >}} chargers throughout each penetration sweep. As a result, changes in network behaviour can be attributed directly to increasing penetration rather than to differences in customer allocation between scenarios.
+
+The simulation framework constitutes a research output of this thesis and has been released as the open-source Python package `Popo` [@faustine2026popo]^[https://github.com/sambaiga/popo; <https://pypi.org/project/popo-flow/>]. The package provides a reproducible implementation of the methodology described in this chapter, including network model construction, customer-profile assignment, {{< acr DER >}} penetration studies, voltage-control strategies, and time-series power-flow simulation. Consequently, the datasets and simulation studies presented here can be independently reproduced and extended using the same software framework.
+
+The resulting datasets are described in @sec-sec-dss-data, while their physical plausibility is assessed in @sec-back-sim-validation.
+
+#### The Three Simulated Datasets {#sec-sec-dss-data}
+
+The simulation framework produces three datasets, denoted {{< acr DSS-EU >}}, {{< acr DSS-US >}}, and {{< acr DSS-UK >}}, which collectively span a range of network topologies, operating practices, and regulatory environments. Their principal characteristics are summarised in @tbl-simulated-datasets.
+
+{{< acr DSS-US >}} is derived from the {{< acr SMART-DS >}} `AUS_P1U` networks [@Palmintier2021], which provide measured active and reactive power profiles.
+
+| **Record** | **Network model** | **Demand** | **Reactive power** | **Standard** | **Customers** |
+|:--|:--|:--|:--|:--|:--|
+| {{< acr DSS-EU >}} | Hybrid European {{< acr MV >}}–{{< acr LV >}}, four feeders [@Deakin2021; @Koirala2020] | AusNet | Fixed power factor | EN 50160 | NA |
+| {{< acr DSS-UK >}} | UK generic models, two substations | Low Carbon London | Modelled, with $Q(U)$ droop | EN 50160 | 157, 188 |
+| {{< acr DSS-US >}} | {{< acr SMART-DS >}} `AUS_P1U` | {{< acr SMART-DS >}} | Measured | ANSI C84.1 | 6 per transformer |
+
+: Simulated multi-target records. All are solved at a 30-minute step over one calendar year and record active power, reactive power and voltage at the transformer low-voltage busbar. {#tbl-simulated-datasets tbl-colwidths="[9, 26, 16, 21, 11, 16]"}
+
+Unlike the European networks, the dataset comprises 596 pole transformers, each supplying approximately six customers through a 0.12 kV split-phase secondary. This substantially lower aggregation level produces greater variability and less diversity than is typically observed at European distribution substations. The network operates under ANSI C84.1 [@ANSI84], providing a distinct regulatory and operational context from the European datasets. The pool of customer profiles exhibits a mean power factor of $0.911 \pm 0.041$, ensuring realistic variation in reactive-power demand.
+
+@fig-ch2-dss-us-hourly illustrates the behaviour of the most heavily loaded {{< acr DSS-US >}} pole transformer. Because each transformer serves only a small number of customers, the aggregate demand is substantially less diversified than in the European records. Consequently, active power exhibits wider variability and transitions from import to approximately -12 kW export under high {{< acr DER >}} penetration. Unlike {{< acr DSS-EU >}}, reactive power is not determined solely by active power, reflecting measured customer reactive-power demand. Voltage remains within ANSI C84.1 limits across all scenarios, indicating that thermal loading, not voltage violations, drives network constraints.
+
+::: {#fig-ch2-dss-us-hourly layout="[[30,30,30]]"}
+![Active power](../figures/chapter-6/fig_ch6_hourly_us_p.svg){#fig-ch2-hourly-us-p}
+
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_us_q.svg){#fig-ch2-hourly-us-q}
+
+![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_us_v.svg){#fig-ch2-hourly-us-v}
+
+Diurnal behaviour of the three forecasting targets in {{< acr DSS-US >}}, shown as the median and 10th-90th percentile range by time of day. Results are reported for the no-{{< acr DER >}} baseline and the 60 % combined {{< acr EV >}}-{{< acr PV >}} scenario. The low aggregation level increases variability and broadens the uncertainty bands, while measured reactive-power demand introduces greater independence between active and reactive power than in {{< acr DSS-EU >}}.
+:::
+
+{{< acr DSS-EU >}} is based on the four-feeder Hybrid European {{< acr MV >}}–{{< acr LV >}} network model [@Deakin2021], using the European low-voltage test feeder of [@Koirala2020] as the underlying topology. Demand and {{< acr PV >}} generation are derived from AusNet data, while {{< acr EV >}} charging profiles follow [@Fachrizal2021]. Penetration levels are varied across {{< acr PV >}}-only, {{< acr EV >}}-only, and combined {{< acr DER >}} scenarios at $0$, 20 %, 40 %, 60 %, and 80 %. All loads operate at fixed power factor, and all {{< acr PV >}} inverters employ unity-power-factor control. Consequently, reactive power largely follows active power, limiting the independence of the forecasting targets and motivating the inclusion of the more realistic {{< acr DSS-US >}} and {{< acr DSS-UK >}} datasets.
+
+::: {#fig-ch2-dss-eu-hourly layout="[[30,30,30]]"}
+![Active power](../figures/chapter-6/fig_ch6_hourly_eu_p.svg){#fig-ch2-hourly-eu-p}
+
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_eu_q.svg){#fig-ch2-hourly-eu-q}
+
+![Busbar voltage](../figures/chapter-6/fig_ch6_hourly_eu_v.svg){#fig-ch2-hourly-eu-v}
+
+Diurnal behaviour of the three forecasting targets in {{< acr DSS-EU >}}, shown as the median and 10th-90th percentile range by time of day. Results are reported for the no-{{< acr DER >}} baseline and for the 60 % combined {{< acr EV >}}-{{< acr PV >}} scenario. The fixed-power-factor assumption keeps reactive power strongly coupled to active power, while voltage follows the transition between export-dominated and import-dominated operating conditions.
+:::
+
+@fig-ch2-dss-eu-hourly illustrates the effect of increasing {{< acr DER >}} adoption on the three targets. At 60 % combined {{< acr EV >}} and {{< acr PV >}} penetration, active power transitions from a midday export of approximately -93 kW to an evening peak near 493 kW. Because all loads operate at fixed power factor, reactive power closely follows active power. Busbar voltage rises during periods of export and falls during periods of high evening demand. Consequently, the three targets remain strongly coupled, making {{< acr DSS-EU >}} a useful controlled benchmark but a comparatively less challenging multi-target forecasting problem than {{< acr DSS-US >}} or {{< acr DSS-UK >}}.
+
+{{< acr DSS-UK >}} is based on the United Kingdom Generic Distribution System models, consisting of detailed 11 kV networks resolved to individual customer service terminals. Two substations were selected specifically to span a wide range of voltage sensitivity, thereby providing contrasting levels of coupling between power flow and voltage behaviour. The selected feeders represent approximately the lowest and 97th-percentile sensitivities within the model portfolio, enabling controlled investigation of forecasting performance under both electrically stiff and electrically weak operating conditions. Their principal characteristics are reported in @tbl-ch2-feeders.
+
+|  | **Feeder A** | **Feeder B** |
+|:--|:-:|:-:|
+|  | stiff | weak |
+| Network | `21_1_1135` | `17_1_1149` |
+| Voltage sensitivity (p.u. MW⁻¹) | 0.128 | 0.446 |
+| Rank among 75 networks | lowest | 97th percentile |
+| Customers | 157 | 188 |
+| Topology | 5 outgoing ways | single radial |
+| Transformer rating (kV A) | 315 | 500 |
+| Voltage drop at twice nominal load | 2.3 % | 14.3 % |
+
+: The two {{< acr DSS-UK >}} substations, selected on measured voltage sensitivity. {#tbl-ch2-feeders tbl-colwidths="[48, 26, 26]"}
+
+Together, the three datasets span a range of operating conditions, aggregation levels, reactive-power behaviours, and regulatory environments. {{< acr DSS-EU >}} provides a controlled benchmark in which active and reactive power remain strongly coupled, {{< acr DSS-US >}} introduces measured reactive-power variability at low aggregation levels, and {{< acr DSS-UK >}} provides a realistic environment in which active power, reactive power, and voltage are only partially coupled. This progression supports the controlled evaluation of increasingly challenging multi-target forecasting problems.
+
+#### DSS-UK Dataset Construction
+
+Each customer is assigned a unique half-hourly demand profile from the Low Carbon London trial,^[<https://data.london.gov.uk/dataset/smartmeter-energy-use-data-in-london-households>] comprising 5560 households. Profiles are aligned by day of week, normalised to unit mean, and scaled using a target {{< acr ADMD >}} rather than annual energy consumption, ensuring realistic diversity behaviour. Customer demand is scaled according to
+
+$$
+\textcolor[HTML]{A6662D}{P}^{\,i}
+\leftarrow
+\textcolor[HTML]{A6662D}{P}^{\,i}
+\cdot
+\frac{\textcolor[HTML]{8D5DC5}{\mathrm{ADMD}}^{\ast}}
+{\max_t \left( \sum_j \textcolor[HTML]{A6662D}{P}^{\,j}_t \right) / N},
+$$ {#eq-ch2-admd}
+
+where $N$ denotes the customer count. An {{< acr ADMD >}} target of 0.8 kW is adopted to maintain near-compliance with EN 50160 prior to the addition of {{< acr DER plural=true >}}.
+
+{{< acr PV >}} generation is modelled using the PV-Watts formulation,^[<https://pvwatts.nrel.gov>] driven by measured irradiance and temperature data from {{< acr SPS-UK >}} [@Borghini2021], yielding 1062 kW h kWp⁻¹ annually. [EV]{acronym-label="EV" acronym-form="singular+short"} charging profiles are reconstructed from recorded charging sessions, assuming a constant charging rate of 7.4 kW until the required session energy is delivered.
+
+Three modifications are introduced to improve the suitability of the published models for multi-target forecasting. First, customer reactive-power demand is decoupled from active-power demand by assigning independent power-factor profiles between 0.88 and 0.995 lagging. Second, {{< acr PV >}} inverters implement a $Q(U)$ droop controller per EN 50549-1 [@CENELEC50549] and IEEE 1547 [@IEEE1547], with a reactive-power limit of $\pm0.33$ per unit inverter rating. Third, the 11 kV source voltage follows a demand-dependent profile bounded within ±2 % and subject to a 0.5 % tap-changer deadband [@Nousdilis2018].
+
+These modifications reduce the dependence between active power, reactive power, and voltage, yielding a more realistic and informative multi-target forecasting problem. Finally, {{< acr EV >}} and {{< acr PV >}} penetrations are varied independently over $\{0,20,40,60\}$ %, producing a total of 32 operating scenarios.
+
+::: {#fig-ch2-dss-uk-hourly layout="[[30,30,30]]"}
+![Active power](../figures/chapter-6/fig_ch6_hourly_p.svg){#fig-ch2-hourly-p}
+
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_q.svg){#fig-ch2-hourly-q}
+
+![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_v.svg){#fig-ch2-hourly-v}
+
+Diurnal behaviour of the three forecasting targets in the weak {{< acr DSS-UK >}} substation, shown as the median and 10th–90th percentile range by time of day. Results are reported for the no-{{< acr DER >}} baseline and the 60 % combined {{< acr EV >}}-{{< acr PV >}} scenario. Reactive-power droop control and voltage-sensitive operation reduce the dependence between active power, reactive power, and voltage, producing a realistic multi-target forecasting problem.
+:::
+
+@fig-ch2-dss-uk-hourly illustrates the effect of increasing {{< acr DER >}} penetration on the weak {{< acr DSS-UK >}} substation. Higher {{< acr EV >}} and {{< acr PV >}} adoption introduces a pronounced midday export trough and a deeper evening demand peak. Unlike {{< acr DSS-EU >}}, reactive power no longer follows active power directly because of inverter $Q(U)$ droop control, while customer-terminal voltage widens in both directions as network loading becomes more variable. Consequently, active power, reactive power, and voltage respond differently to changes in operating conditions, making {{< acr DSS-UK >}} the most representative and challenging multi-target forecasting dataset considered in this thesis.
+
+#### Plausibility of the Generated Records {#sec-back-sim-validation}
+
+The generated records are validated against published field observations before being used for forecasting studies. Validation is based on quantities that emerge from the simulation rather than being prescribed directly. These include rooftop {{< acr PV >}} yield, domestic demand diversity, {{< acr EV >}} charging behaviour, voltage performance, and power-factor characteristics.
+
+The simulated {{< acr PV >}} installations achieve an annual yield of 1062 kW h kWp⁻¹ with a capacity factor of $0.121$. Domestic demand exhibits a peak-to-mean ratio of $1.88$, while {{< acr EV >}} charging profiles produce an annual energy consumption of 2660 kW h per vehicle at a diversified demand of 1.23 kW. Diversity behaviour is also realistic, with {{< acr ADMD >}} decreasing from 0.51 kW at ten customers to 0.46 kW at forty customers rather than remaining artificially constant.
+
+The {{< acr DSS-US >}} dataset has a mean power factor of $0.911 \pm 0.041$, representative of residential electricity demand and emerging naturally from the customer profile pool rather than imposed as a modelling assumption. The two {{< acr DSS-UK >}} substations likewise separate on the characteristic for which they were selected. The stiff feeder remains compliant with EN 50160 across all evaluated scenarios, whereas the weak feeder progresses from 0.006 % of intervals in breach at zero {{< acr DER >}} penetration to 8.9 % at 60 % {{< acr EV >}} penetration. This trend is consistent with reported voltage-degradation behaviour on weak distribution feeders as distributed-energy-resource adoption increases [@Lopes2007].
+
+The generated records are therefore intended as physically plausible test systems for evaluating forecasting methodologies under controlled operating conditions. They are not designed to represent any specific feeder, but rather to provide realistic and internally consistent benchmarks spanning a range of network characteristics, coupling conditions, and {{< acr DER >}} penetration levels.
+
+In summary, this chapter reviewed load forecasting, uncertainty quantification, net-load forecasting approaches, and the evaluation of probabilistic forecasts. The review identified two gaps: models are rarely validated across more than one dataset or network, and features and models are typically selected by forecast accuracy alone. @sec-chap-chapter3 addresses both gaps by establishing the methodological foundation used throughout the remainder of this thesis.

@@ -4,13 +4,13 @@
 ```
 :::
 
-# Introduction {#sec-intro}
+# Introduction {#sec-chap-intro}
 
 ## The Power Grid in the Age of the Energy Transition
 
 The power sector is undergoing a significant transformation driven by the critical goal of mitigating climate change. This transition entails a shift from conventional, fossil fuel-reliant energy sources to clean and sustainable renewable alternatives [@noauthor_future_2011; @mit2016utility]. The overarching goals of this transformation are to minimise carbon emissions, diversify the energy source portfolio, and improve the overall efficiency and reliability of the global power grid [@Pickett2011; @Bystrom2022]. According to a recent report from the International Energy Agency [@IEA2023], there has been a surge in global decarbonization investments, with clean energy investments reaching $\$1.7$ trillion in 2023 as shown in @fig-res-investment. This dynamic shift highlights the global commitment to a sustainable energy future.
 
-::: {#fig-parametric-cp-uk layout-ncol=2}
+::: {#fig-parametric-cp-uk layout="[[55,35]]"}
 ![Global energy investment](../figures/chapter-1/global_energy_investment.svg){#fig-res-investment}
 
 ![Average price for clean energy technologies](../figures/chapter-1/res_price.svg){#fig-res-price}
@@ -60,7 +60,7 @@ Furthermore, increased demand and fluctuations tend to be concentrated during sp
 
 To address these challenges, grid operators can leverage digitalisation, specifically through the use of {{< acr ADMS >}} and advanced data analytics [@boardman2019advanced; @dubey2020paving]. {{< acr ADMS >}} leverage sensors and algorithms to transform grid management. It empowers {{< acr DSO >}}s to monitor, control, and orchestrate {{< acr LV >}} assets in real-time. This translates to optimised and secure {{< acr LV >}} operations, enabling effective integration of {{< acr DER >}}s [@boardman2019advanced; @dubey2020paving].
 
-::: {#fig-lv-control layout-ncol=3}
+::: {#fig-lv-control layout="[[75],[60,35]]"}
 ![](../figures/chapter-1/forecast_optimise.svg){#fig-forecast-impact}
 
 ![](../figures/chapter-1/ev_charging_coordination.svg){#fig-ev-charging}
@@ -128,7 +128,7 @@ This research question investigates uncertainty quantification for the lightweig
 
 The fourth and final research question extends probabilistic forecasting from individual net-load variables to the joint prediction of active power, reactive power, and voltage. It investigates how lightweight {{< acr DNN >}}-based models can generate calibrated multi-target forecasts that capture both predictive uncertainty and inter-variable dependencies. The resulting framework evaluates quantile-based, parametric, and Bayesian uncertainty representations within a common forecasting architecture and examines their value for risk-aware network operation, including transformer loading and voltage-compliance assessment. We model dependencies across targets and forecasting horizons using an empirical copula to enable coherent multi-target uncertainty estimation.
 
-## Contributions {#sec-ch1-contributions}
+## Contributions {#sec-sec-ch1-contributions}
 
 This section outlines the key contributions of this research to net-load forecasting.
 
@@ -140,7 +140,7 @@ This section outlines the key contributions of this research to net-load forecas
 
 - **Multi-target probabilistic forecasting of interdependent {{< acr LV >}} variables**: This research extends probabilistic forecasting from individual network quantities to the joint prediction of active power, reactive power, and voltage. Under a common lightweight backbone, the research compares quantile, parametric, and Bayesian forecast outputs and establishes what each provides for single-target event probabilities, combined quantities such as apparent power, and operational decisions. An empirical copula of recent observations supplies the dependence between targets and lead times that the marginal outputs omit, and improves the variogram score for every forecasting head and dataset considered. These results support the uncertainty-aware assessment of transformer loading and voltage compliance as {{< acr DER >}} penetration increases.
 
-- **Open-source research software**: The methodologies developed throughout this thesis are implemented in two complementary open-source Python frameworks. `Twiga` (“giraffe” in Swahili) [@faustine2026twiga][^1] provides the forecasting, benchmarking, and probabilistic-evaluation framework used throughout the forecasting studies, while `Popo` (“bat” in Swahili) [@faustine2026popo][^2] implements the distribution-network simulation framework used to generate the synthetic multi-target datasets. These software packages provide reproducible implementations of the forecasting and simulation methodologies developed in this thesis. Building on both frameworks, every experiment, analysis, and figure presented in this thesis, chapter by chapter, is published in a dedicated repository, `twiga-thesis`[^3], so that each contribution of this thesis can be independently reproduced from the same code used to produce it. As a result, the contributions are presented not only as methodological advances but also as executable and independently reproducible research artefacts.
+- **Open-source research software**: The methodologies developed throughout this thesis are implemented in two complementary open-source Python frameworks. `Twiga` (“giraffe” in Swahili) [@faustine2026twiga]^[<https://pypi.org/project/twiga/>] provides the forecasting, benchmarking, and probabilistic-evaluation framework used throughout the forecasting studies, while `Popo` (“bat” in Swahili) [@faustine2026popo]^[<https://pypi.org/project/popo-flow/>] implements the distribution-network simulation framework used to generate the synthetic multi-target datasets. These software packages provide reproducible implementations of the forecasting and simulation methodologies developed in this thesis. Building on both frameworks, every experiment, analysis, and figure presented in this thesis, chapter by chapter, is published in a dedicated repository, `twiga-thesis`^[<https://github.com/sambaiga/twiga-thesis>], so that each contribution of this thesis can be independently reproduced from the same code used to produce it. As a result, the contributions are presented not only as methodological advances but also as executable and independently reproducible research artefacts.
 
 Collectively, these contributions advance the state of the art in {{< acr LV >}} net-load forecasting by providing computationally efficient forecasting methods, reliable uncertainty quantification, multi-target prediction capabilities, and reproducible research software for distribution-system applications.
 
@@ -174,18 +174,12 @@ Other published research articles not directly linked to the work presented in t
 
 ## Thesis Structure
 
-The remainder of this thesis follows the research progression illustrated in @fig-research-design. It begins with @sec-back, which reviews the foundations of net-load forecasting, the principal forecasting methodologies reported in the literature, and the datasets used throughout this research.
+The remainder of this thesis follows the research progression illustrated in @fig-research-design. It begins with @sec-chap-back, which reviews the foundations of net-load forecasting, the principal forecasting methodologies reported in the literature, and the datasets used throughout this research.
 
-The methodological foundations are then established in @sec-chapter3. This includes reproducible benchmarking and evaluation procedures, a signal-characterisation and rank-fusion framework for feature selection, an investigation of meteorological and calendar variables, and the development of the {{< acr CWE >}} metric for probabilistic forecast evaluation. Together, these contributions provide the experimental framework used throughout the remainder of the thesis.
+The methodological foundations are then established in @sec-chap-chapter3. This includes reproducible benchmarking and evaluation procedures, a signal-characterisation and rank-fusion framework for feature selection, an investigation of meteorological and calendar variables, and the development of the {{< acr CWE >}} metric for probabilistic forecast evaluation. Together, these contributions provide the experimental framework used throughout the remainder of the thesis.
 
-Building on this foundation, the research first investigates efficient forecasting architectures by developing lightweight deep-learning models for {{< acr LV >}} net-load forecasting in @sec-four. It then introduces probabilistic forecasting in @sec-chapter-5, where {{< acr FPQR >}} learns both the quantile fractions and the quantile values of the predictive distribution.
+Building on this foundation, the research first investigates efficient forecasting architectures by developing lightweight deep-learning models for {{< acr LV >}} net-load forecasting in @sec-chap-four. It then introduces probabilistic forecasting in @sec-chap-chapter-5, where {{< acr FPQR >}} learns both the quantile fractions and the quantile values of the predictive distribution.
 
-The focus then shifts from uncertainty quantification to uncertainty reliability. @sec-conformal introduces the group-additive {{< acr MLPGAM >}} architecture and develops adaptive conformal calibration techniques capable of providing distribution-free coverage guarantees. The thesis then moves from single-target to multi-target forecasting: @sec-multi-target extends the forecasting framework from individual network quantities to the joint prediction of active power, reactive power, and voltage, and examines what quantile, parametric, and Bayesian forecasts each provide for multi-target network operation.
+The focus then shifts from uncertainty quantification to uncertainty reliability. @sec-chap-conformal introduces the group-additive {{< acr MLPGAM >}} architecture and develops adaptive conformal calibration techniques capable of providing distribution-free coverage guarantees. The thesis then moves from single-target to multi-target forecasting: @sec-chap-multi-target extends the forecasting framework from individual network quantities to the joint prediction of active power, reactive power, and voltage, and examines what quantile, parametric, and Bayesian forecasts each provide for multi-target network operation.
 
-Finally, @sec-conclusion revisits the four research questions, synthesises the principal findings and their implications for {{< acr LV >}} distribution-system operation, and outlines directions for future research.
-
-[^1]: <https://pypi.org/project/twiga/>
-
-[^2]: <https://pypi.org/project/popo-flow/>
-
-[^3]: <https://github.com/sambaiga/twiga-thesis>
+Finally, @sec-chap-conclusion revisits the four research questions, synthesises the principal findings and their implications for {{< acr LV >}} distribution-system operation, and outlines directions for future research.

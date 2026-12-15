@@ -7,3 +7,7 @@ div.highlights {
   margin: 1rem 0;
 }
 div.highlights p { margin: 0.3rem 0; }
+
+.c-rqone { color: var(--kn-blue); }
+.c-rqtwo, .c-rqthree { color: var(--kn-cyan); }
+.c-rqfour { color: var(--kn-orange); }

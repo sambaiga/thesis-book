@@ -9,24 +9,62 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 SOURCE = Path("~/Documents/projects/PhD_anthony_thesis_final").expanduser()
+CHAPTERS = ["Chapter-1", "Chapter-2", "Chapter-3", "Chapter-4", "Chapter-5", "Chapter-7", "Chapter-6", "Chapter-10"]
+CHAPTER_NUMBER = {}  # label of a chapter -> its printed number, filled by label_map
 
-
-def ident(label: str) -> str:
-    """Turn a LaTeX label into a Quarto identifier, keeping the thesis prefix as the Quarto type."""
-    head, _, tail = label.partition(":")
-    kind = {"fig": "fig", "subfig": "fig", "tab": "tbl", "eq": "eq", "alg": "alg"}.get(head)
-    if kind is None:
-        kind, tail = "sec", (tail if head in {"chap", "sec"} else label)
-    tail = re.sub(r"[^a-zA-Z0-9]+", "-", tail).strip("-").lower()
-    return f"{kind}-{tail}"
+BRACES = r"((?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)"  # a group with up to three levels of nesting
+COLOURS = {"data": "A6662D", "param": "7035B7", "func": "107591", "hyp": "8D5DC5"}
+THIN = "\u202f"
 
 
 def strip_comments(text: str) -> str:
-    """Drop LaTeX comments (an unescaped percent sign to the end of the line)."""
+    """Drop `comment` environments and LaTeX comments (an unescaped percent sign to the end of the line)."""
+    text = re.sub(r"\\begin\{comment\}.*?\\end\{comment\}", "", text, flags=re.S)
     return re.sub(r"(?<!\\)%.*", "", text)
+
+
+def slug(label: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9]+", "-", label).strip("-").lower()
+
+
+@lru_cache(maxsize=1)
+def label_map() -> dict[str, str]:
+    """Quarto identifier of every label of the printed thesis, by the kind of object the label sits in."""
+    out: dict[str, str] = {}
+    for number, name in enumerate(CHAPTERS, 1):
+        text = strip_comments((SOURCE / "Chapters" / f"{name}.tex").read_text())
+        kinds = {}
+        for env, kind in (("figure", "fig"), ("table", "tbl"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
+            for m in re.finditer(rf"\\begin\{{({env})\}}(.*?)\\end\{{\1\}}", text, flags=re.S):
+                for lab in re.findall(r"\\label\{([^{}]+)\}", m.group(2)):
+                    kinds[lab] = kind
+        # A label inside an unnumbered equation* takes the number of the enclosing section in LaTeX, as the thesis prints it.
+        sections = [(m.start(), m.group(2)) for m in re.finditer(r"\\(?:sub)*section\*?\{" + BRACES + r"\}\s*\\label\{([^{}]+)\}", text)]
+        for m in re.finditer(r"\\begin\{equation\*\}(.*?)\\end\{equation\*\}", text, flags=re.S):
+            for lab in re.findall(r"\\label\{([^{}]+)\}", m.group(1)):
+                before = [name for pos, name in sections if pos < m.start()]
+                if before:
+                    kinds[lab] = "alias:" + before[-1]
+        for lab in re.findall(r"\\label\{([^{}]+)\}", text):
+            kind = kinds.get(lab, "sec")
+            if kind.startswith("alias:"):
+                out[lab] = "ALIAS:" + kind[6:]
+                continue
+            out[lab] = f"{kind}-{slug(lab if kind == 'sec' else lab.split(':', 1)[-1])}"
+            if lab.startswith("chap:"):
+                CHAPTER_NUMBER[lab] = number
+    return out
+
+
+def ident(label: str) -> str:
+    found = label_map().get(label.strip(), "sec-" + slug(label))
+    if found.startswith("ALIAS:"):
+        return ident(found[6:])
+    return found
 
 
 class Tokens:
@@ -40,23 +78,108 @@ class Tokens:
         return f"ZZTOK{len(self.items) - 1}ZZ"
 
     def restore(self, text: str) -> str:
-        for _ in range(3):
+        for _ in range(4):
             text = re.sub(r"ZZTOK(\d+)ZZ", lambda m: self.items[int(m.group(1))], text)
         return text
 
 
+# ---- units -------------------------------------------------------------------------------------------------------
+PREFIX = {"kilo": "k", "mega": "M", "milli": "m"}
+UNIT = {"watt": "W", "volt": "V", "hour": "h", "ampere": "A", "metre": "m", "percent": "\\%", "degreeCelsius": "°C",
+        "kWp": "kWp", "pu": "p.u.", "kvar": "kvar", "var": "var", "second": "s", "minute": "min", "hertz": "Hz"}
+SUPER = {"1": "⁻¹", "2": "⁻²"}
+
+
+def unit_text(raw: str) -> str:
+    """Typeset the unit argument of \\SI the way siunitx does: units separated by a thin space, \\per as a negative power."""
+    parts, power, prefix, square = [], False, "", False
+    for tok in re.findall(r"\\[a-zA-Z]+|[A-Za-z.°%]+", raw):
+        name = tok.lstrip("\\")
+        if name == "per":
+            power = True
+        elif name in PREFIX:
+            prefix = PREFIX[name]
+        elif name == "square":
+            square = True
+        else:
+            sym = UNIT.get(name, name)
+            if name == "percent":
+                parts.append(sym)
+                continue
+            sym = prefix + sym
+            if power:
+                sym += SUPER["2" if square else "1"]
+                power = False
+            elif square:
+                sym += "²"
+            parts.append(sym)
+            prefix, square = "", False
+    return "\u2009".join(parts)
+
+
+def units(text: str) -> str:
+    def si(m: re.Match) -> str:
+        num = m.group(1).replace("\\pm", "±")
+        unit = unit_text(m.group(2))
+        return (num + THIN + unit) if num else unit
+
+    text = re.sub(r"\$\s*\\SI\{([^{}]*)\}\{([^{}]*)\}\s*\$", si, text)
+    text = re.sub(r"\\SI\{([^{}]*)\}\{([^{}]*)\}", si, text)
+    text = re.sub(r"\\si\{([^{}]*)\}", lambda m: unit_text(m.group(1)), text)
+    return re.sub(r"\\num\{([^{}]*)\}", r"\1", text)
+
+
+# ---- macros ------------------------------------------------------------------------------------------------------
+def math_macros(text: str) -> str:
+    """Thesis macros that are not standard LaTeX: semantic colours, vectors, ceilings and floors."""
+    for name, hexcode in COLOURS.items():
+        text = re.sub(rf"\\{name}(?![a-zA-Z])", rf"\\textcolor[HTML]{{{hexcode}}}", text)
+    text = re.sub(r"\\vect(?![a-zA-Z])", r"\\mathbf", text)
+    text = re.sub(r"\\ceil\{" + BRACES + r"\}", r"\\left\\lceil \1 \\right\\rceil", text)
+    text = re.sub(r"\\floor\{" + BRACES + r"\}", r"\\left\\lfloor \1 \\right\\rfloor", text)
+    text = re.sub(r"\\(?:group|fix)\{" + BRACES + r"\}", r"\1", text)
+    return text
+
+
+def math_ac(text: str) -> str:
+    """An acronym inside mathematics is typeset as its short form."""
+    return re.sub(r"\\acs?p?\{([^{}]+)\}", r"\\text{\1}", text)
+
+
+def unwrap_groups(text: str) -> str:
+    """Remove bare grouping braces, which the author used to mark edits. A group that spans paragraphs defeats pandoc."""
+    chars, drop, stack = list(text), set(), []
+    for i, ch in enumerate(chars):
+        if ch == "{" and (i == 0 or text[i - 1] != "\\"):
+            prev = text[i - 1] if i else "\n"
+            bare = not (prev.isalnum() or prev in "}]*_^")
+            stack.append((i, bare))
+        elif ch == "}" and (i == 0 or text[i - 1] != "\\") and stack:
+            start, bare = stack.pop()
+            if bare:
+                drop |= {start, i}
+    return "".join(c for i, c in enumerate(text) if i not in drop)
+
+
 def replace_macros(text: str, tok: Tokens) -> str:
-    """Acronyms, cross-references and headings that pandoc cannot express."""
-    text = re.sub(r"\\texorpdfstring\{(?:[^{}]|\{[^{}]*\})*\}\{([^{}]*)\}", r"\1", text)
-
-    def acr(m: re.Match) -> str:
-        plural = m.group(1) == "acp"
-        return tok.add("{{< acr %s%s >}}" % (m.group(2), " plural=true" if plural else ""))
-
-    text = re.sub(r"\\(acp|ac)\{([^{}]+)\}", acr, text)
+    """Acronyms, cross-references and units that pandoc cannot express."""
+    text = units(math_macros(text))
+    text = re.sub(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$", lambda m: tok.add(math_ac(m.group(0))), text)
+    text = unwrap_groups(text)
+    text = re.sub(r"\\texorpdfstring\{" + BRACES + r"\}\{([^{}]*)\}", r"\2", text)
+    text = re.sub(r"\\acs\{([^{}]+)\}", lambda m: tok.add('{{< acr %s first_use=false >}}' % m.group(1)), text)
+    text = re.sub(
+        r"\\(acp|ac)\{([^{}]+)\}",
+        lambda m: tok.add("{{< acr %s%s >}}" % (m.group(2), " plural=true" if m.group(1) == "acp" else "")),
+        text,
+    )
+    label_map()
+    text = re.sub(
+        r"Ch\.~\\ref\{(chap:[^{}]+)\}", lambda m: "Ch." + THIN + str(CHAPTER_NUMBER.get(m.group(1), "?")), text
+    )
 
     def ref(m: re.Match) -> str:
-        refs = ["@" + ident(k.strip()) for k in m.group(1).split(",")]
+        refs = ["@" + ident(k) for k in m.group(1).split(",")]
         return tok.add(refs[0] if len(refs) == 1 else ", ".join(refs[:-1]) + " and " + refs[-1])
 
     text = re.sub(r"\\[cC]ref\{([^{}]+)\}", ref, text)
@@ -68,43 +191,56 @@ def tex_to_md(text: str, tok: Tokens) -> str:
     """Run pandoc on a piece of LaTeX that has had its macros replaced."""
     text = replace_macros(text, tok)
     out = subprocess.run(
-        ["pandoc", "-f", "latex-auto_identifiers", "-t", "markdown-smart", "--wrap=none", "--markdown-headings=atx", "--shift-heading-level-by=1"],
-        input=text, capture_output=True, text=True, check=True,
-    ).stdout
-    return out.strip()
+        ["pandoc", "-f", "latex-auto_identifiers", "-t", "markdown-smart", "--wrap=none", "--markdown-headings=atx",
+         "--shift-heading-level-by=1",
+         "--lua-filter", str(Path(__file__).parent / "notes.lua")],
+        input=text, capture_output=True, text=True,
+    )
+    if out.returncode:
+        raise SystemExit(f"pandoc failed: {out.stderr}\n---\n{text[:600]}")
+    return out.stdout.strip()
 
 
 def image_path(raw: str) -> str:
     """Path of a thesis figure inside the book (converted by figures.py)."""
     p = Path(raw)
-    return f"../figures/{p.parent.name}/{p.stem}.{'png' if p.suffix.lower() == '.png' else 'svg'}"
+    return f"../figures/{p.parent.name.lower()}/{p.stem}.{'png' if p.suffix.lower() == '.png' else 'svg'}"
 
 
+# ---- figures -----------------------------------------------------------------------------------------------------
 def figure(body: str, tok: Tokens) -> str:
-    """A figure environment as a Quarto figure, or a figure with sub-figures."""
-    body = re.sub(r"\\caption\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}", lambda m: "\\caption{" + m.group(1) + "}", body)
-    cap = re.search(r"\\caption\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}", body)
+    """A figure environment as a Quarto figure, or a figure with sub-figures laid out in rows as in the thesis."""
+    cap = re.search(r"\\caption\{" + BRACES + r"\}", body)
     caption = cap.group(1) if cap else ""
     inner = body.replace(cap.group(0), "") if cap else body
     outer = re.findall(r"\\label\{([^{}]+)\}", caption)
     caption = re.sub(r"\\label\{[^{}]+\}", "", caption)
     subs = re.findall(
-        r"\\subfigure\[([^\]]*)\]\{\s*(?:\\label\{([^{}]+)\}\s*)?\\includegraphics(?:\[[^\]]*\])?\{([^{}]+)\}",
-        inner,
+        r"\\subfigure\[([^\]]*)\]\{\s*(?:\\label\{([^{}]+)\}\s*)?\\includegraphics(?:\[([^\]]*)\])?\{([^{}]+)\}", inner
     )
     if subs:
-        outer_label = outer or re.findall(r"\\label\{([^{}]+)\}", re.sub(r"\\subfigure.*?\}\}", "", inner, flags=re.S))
-        letters = {lab: chr(97 + i) for i, (_, lab, _) in enumerate(subs) if lab}
+        outer = outer or re.findall(r"\\label\{([^{}]+)\}", re.sub(r"\\subfigure.*?\}\}", "", inner, flags=re.S))
+        letters = {lab: chr(97 + i) for i, (_, lab, _, _) in enumerate(subs) if lab}
         caption = re.sub(r"\\subref\{([^{}]+)\}", lambda m: f"({letters.get(m.group(1), '?')})", caption)
-        lines = []
-        cols = 2 if len(subs) != 3 else 3
-        lines.append("::: {#%s layout-ncol=%d}" % (ident(outer_label[0]), cols))
-        for sub, lab, path in subs:
+        widths = []
+        for _, _, opt, _ in subs:
+            w = re.search(r"width=([0-9.]+)\\(?:text|line)width", opt or "")
+            widths.append(float(w.group(1)) if w else 1 / len(subs))
+        rows, row, total = [], [], 0.0
+        for w in widths:
+            if row and total + w > 1.02:
+                rows.append(row)
+                row, total = [], 0.0
+            row.append(w)
+            total += w
+        rows.append(row)
+        layout = "[" + ",".join("[" + ",".join(str(round(w * 100)) for w in r) + "]" for r in rows) + "]"
+        lines = ["::: {#%s layout=\"%s\"}" % (ident(outer[0]), layout)]
+        for sub, lab, _, path in subs:
             sub = tex_to_md(sub, tok) if sub.strip() else ""
             attr = "{#%s}" % ident(lab) if lab else ""
             lines.append(f"![{sub}]({image_path(path)}){attr}\n")
-        lines.append(tex_to_md(caption, tok))
-        lines.append(":::")
+        lines += [tex_to_md(caption, tok), ":::"]
         return "\n".join(lines)
     path = re.search(r"\\includegraphics(?:\[([^\]]*)\])?\{([^{}]+)\}", inner)
     width = ""
@@ -113,28 +249,114 @@ def figure(body: str, tok: Tokens) -> str:
         if w:
             width = f' width="{round(float(w.group(1) or 1) * 100)}%"'
     label = outer or re.findall(r"\\label\{([^{}]+)\}", inner)
-    attr = "{#%s%s}" % (ident(label[0]), width)
-    return f"![{tex_to_md(caption, tok)}]({image_path(path.group(2))}){attr}"
+    return f"![{tex_to_md(caption, tok)}]({image_path(path.group(2))}){{#{ident(label[0])}{width}}}"
 
 
+# ---- tables ------------------------------------------------------------------------------------------------------
+def cell_md(cell: str, tok: Tokens) -> str:
+    cell = cell.strip()
+    cell = re.sub(r"\\multirow\{\d+\}\{\*\}\{" + BRACES + r"\}", r"\1", cell)
+    cell = re.sub(r"\\multicolumn\{\d+\}\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
+    cell = re.sub(r"\\parbox\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
+    cell = re.sub(r"\\footnote\{" + BRACES + r"\}", lambda m: tok.add("^[" + tex_to_md(m.group(1), tok).replace("\n", " ") + "]<span></span>"), cell)
+    cell = re.sub(r"\\used\[(\w+)\]", lambda m: tok.add("[●]{.c-%s}" % m.group(1)), cell)
+    cell = re.sub(
+        r"\\textcolor\{(rq\w+)\}\{\\textbf\{([^{}]*)\}\}", lambda m: tok.add("[**%s**]{.c-%s}" % (m.group(2), m.group(1))), cell
+    )
+    md = tex_to_md(cell, tok) if cell else ""
+    return md.replace("\n", " ").replace("|", "\\|")
+
+
+def table(body: str, tok: Tokens, body_env: str = "") -> str:
+    """A table environment as a pipe table. Merged cells are written once and left blank below or beside."""
+    cap = re.search(r"\\caption\{" + BRACES + r"\}", body)
+    label = re.search(r"\\label\{([^{}]+)\}", body)
+    tab = re.search(r"\\begin\{tabular\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}(.*?)\\end\{tabular\}", body, flags=re.S)
+    spec = re.sub(r"@\{[^{}]*\}", "", tab.group(1))
+    aligns = []
+    for m in re.finditer(r"[lcr]|p\{[^{}]*\}", spec):
+        aligns.append({"l": ":--", "c": ":-:", "r": "--:"}.get(m.group(0), ":--"))
+    content = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)|\\cmidrule(?:\([a-z]+\))?\{[^{}]*\}|\\arrayrulecolor\{\w+\}", "", tab.group(2))
+    rows = []
+    for chunk in re.split(r"\\\\(?:\[[^\]]*\])?", content):
+        if not chunk.strip():
+            continue
+        cells = re.split(r"(?<!\\)&", chunk)
+        rows.append([cell_md(c, tok) for c in cells])
+    width = max(len(r) for r in rows)
+    aligns = aligns[:width] + [":--"] * (width - len(aligns))
+    rows = [r + [""] * (width - len(r)) for r in rows]
+    out = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join(aligns) + "|"]
+    out += ["| " + " | ".join(r) + " |" for r in rows[1:]]
+    caption = tex_to_md(cap.group(1), tok) if cap else ""
+    sizes = []
+    for i in range(width):
+        longest = 0
+        for r in rows:
+            t = re.sub(r"\{\{<[^>]*>\}\}", "XXXXXX", r[i])
+            t = re.sub(r"ZZTOK\d+ZZ|\[@[^\]]*\]|\^\[.*?\]|\[\*{0,2}|\*{0,2}\]\{[^}]*\}", "X", t)
+            longest = max(longest, max((len(w) for w in t.split()), default=0), min(len(t), 28))
+        sizes.append(max(longest, 5))
+    widths = [round(100 * v / sum(sizes)) for v in sizes]
+    block = "\n".join(out) + f"\n\n: {caption} {{#{ident(label.group(1))} tbl-colwidths=\"{widths}\"}}"
+    if "landscape" in body_env:
+        block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n\\begin{landscape}\n```\n:::\n\n' + block
+                 + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\end{landscape}\n```\n:::')
+    return block
+
+
+# ---- equations ---------------------------------------------------------------------------------------------------
+def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) -> str:
+    """A display equation. Every row of an align block is numbered in the thesis, so each row becomes an equation."""
+    rows = [body] if not env.startswith("align") else [r for r in re.split(r"\\\\", body) if r.strip()]
+    blocks = []
+    for row in rows:
+        labels = re.findall(r"\\label\{([^{}]+)\}", row)
+        row = math_ac(math_macros(re.sub(r"\\label\{[^{}]+\}", "", row).strip()))
+        if env.startswith("align"):
+            row = row.replace("&", "")
+        if env.endswith("*"):
+            blocks.append(f"$$\n{row}\n$$")
+            continue
+        counter[0] += 1
+        name = ident(labels[0]) if labels else f"eq-{prefix}-{counter[0]}"
+        blocks.append(f"$$\n{row}\n$$ {{#{name}}}")
+    return "\n\n".join(blocks)
+
+
+# ---- chapter -----------------------------------------------------------------------------------------------------
 def convert(src: Path) -> str:
-    text = re.sub(r"\\begin\{comment\}.*?\\end\{comment\}", "", src.read_text(), flags=re.S)
-    text = strip_comments(text)
+    text = strip_comments(src.read_text())
     tok = Tokens()
     title = re.search(r"\\fancychapter\{([^{}]+)\}", text).group(1)
-    text = re.sub(r"\\fancychapter\{[^{}]+\}|\\cleardoublepage|\\centering", "", text)
+    text = re.sub(r"\\fancychapter\{[^{}]+\}|\\cleardoublepage|\\centering|\\hfill|\\(?:begin|end)\{adjustbox\}(?:\{[^{}]*\})?", "", text)
     label = re.search(r"\\label\{(chap:[^{}]+)\}", text).group(1)
     text = text.replace(f"\\label{{{label}}}", "", 1)
+    counter, prefix = [0], src.stem.lower().replace("chapter-", "ch")
+
+    def hold(markup: str) -> str:
+        return "\n\n%s\n\n" % tok.add(markup)
+
+    text = re.sub(r"\\begin\{figure\}(?:\[[^\]]*\])?(.*?)\\end\{figure\}", lambda m: hold(figure(m.group(1), tok)), text, flags=re.S)
     text = re.sub(
-        r"\\begin\{figure\}(?:\[[^\]]*\])?(.*?)\\end\{figure\}",
-        lambda m: "\n\nZZFIGBLOCK%sZZ\n\n" % tok.add(figure(m.group(1), tok))[5:-2],
-        text, flags=re.S,
+        r"(\\begin\{landscape\})?\s*\\begin\{table\}(?:\[[^\]]*\])?(.*?)\\end\{table\}(\s*\\end\{landscape\})?",
+        lambda m: hold(table(m.group(2), tok, "landscape" if m.group(1) else "")),
+        text,
+        flags=re.S,
+    )
+    text = re.sub(
+        r"\\begin\{(equation\*?|align\*?)\}(.*?)\\end\{\1\}",
+        lambda m: hold(equation(m.group(1), m.group(2), tok, counter, prefix)),
+        text,
+        flags=re.S,
     )
     md = tex_to_md(text, tok)
-    md = re.sub(r"ZZFIGBLOCKZZ|ZZFIGBLOCK(\d+)ZZ", lambda m: f"ZZTOK{m.group(1)}ZZ", md)
     md = tok.restore(md)
     md = re.sub(r"^(#{2,} .*)\n\n\{(#sec-[^}]+)\} ?", r"\1 {\2}\n\n", md, flags=re.M)
-    arabic = '::: {.content-visible when-format="pdf"}\n```{=latex}\n\\pagenumbering{arabic}\n```\n:::\n\n' if src.name == "Chapter-1.tex" else ""
+    md = re.sub(r"(\$\$\n.*?\n\$\$ \{#[^}]+\})\n(?=\S)", r"\1\n\n", md, flags=re.S)
+    arabic = ""
+    if src.name == "Chapter-1.tex":
+        arabic = '::: {.content-visible when-format="pdf"}\n```{=latex}\n\\pagenumbering{arabic}\n```\n:::\n\n'
     return f"{arabic}# {title} {{#{ident(label)}}}\n\n{md}\n"
 
 
