@@ -23,3 +23,9 @@ keys and labels; ten pages compared side by side; `make check`.
 Font swap to TeX Gyre Heros (installed in user TeX Live; the extension names Libre Franklin and Jost in
 `latex/fonts.tex`, `_extension.yml` and `tokens/_tokens.scss`); publisher terms before any public release; the
 revision macros `\af`, `\lp`, `\cld` must print as plain text.
+
+## Chapter order of the printed thesis (verified 2026-12-15)
+1 Chapter-1.tex, 2 Chapter-2.tex, 3 Chapter-3.tex, 4 Chapter-4.tex, 5 Chapter-5.tex, 6 Chapter-7.tex (conformal),
+7 Chapter-6.tex (multi-target), 8 Chapter-10.tex. Appendix A is commented out of the thesis; only Appendix B is printed.
+Files are named by printed number (`chapters/01-introduction.qmd`, `chapters/08-conclusion.qmd`, `appendices/appendix-b.qmd`).
+Commented `comment` environments are dropped by the converter. A multi-key `\Cref` becomes "@a and @b".

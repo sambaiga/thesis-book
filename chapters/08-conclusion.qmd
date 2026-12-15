@@ -1,0 +1,67 @@
+# Conclusion and Future Work Directions {#sec-conclusion}
+
+## Summary and Research Contributions
+
+This dissertation investigated how lightweight machine-learning models can support forecasting and uncertainty-aware decision-making in {{< acr LV >}} distribution networks as {{< acr DER >}} penetration increases. The research addressed four interconnected challenges: developing robust forecasting methodologies, designing computationally efficient forecasting architectures, generating reliable probabilistic forecasts, and extending forecasting from single-target net-load prediction to multi-target network decision support.
+
+The overarching objective of the thesis was:
+
+::: highlights
+This thesis aims to develop lightweight {{< acr DNN >}} frameworks for forecasting and uncertainty quantification in {{< acr LV >}} distribution networks, with particular emphasis on forecasting accuracy, computational efficiency, probabilistic reliability, and the joint modelling of interdependent network variables.
+:::
+
+To achieve this objective, the research focused on four key questions. These questions move from establishing principles for net-load forecasting and evaluation, to developing lightweight forecasting and uncertainty-quantification methods, and finally to applying multi-target probabilistic forecasts in operational decision-making. The remainder of this chapter summarises the answers to these questions, highlights the thesis’s main contributions, and outlines opportunities for future research.
+
+::: highlights
+**RQ1**. How can machine-learning algorithms for net-load forecasting at secondary substations be developed and evaluated, considering the influence of meteorological variables on forecasting accuracy?
+:::
+
+@sec-chapter3 introduced a methodological framework for developing and evaluating net-load forecasting models. The results indicate that conventional evaluation practices often fall short for net-load forecasting and underscore the need for robust feature selection, appropriate probabilistic metrics, and rolling-origin statistical evaluation. To support this process, we developed a signal-characterisation and rank-fusion framework that derives lookback windows, lag candidates, and exogenous inputs directly from each series’ characteristics. This approach identified solar irradiance as the most informative meteorological variable for the networks studied. The findings suggest that machine-learning net-load forecasters should use data-driven feature selection and be evaluated using scale-robust point errors, proper probabilistic scores, and statistical tests across rolling forecasting origins.
+
+::: highlights
+**RQ2**. How can a lightweight {{< acr DNN >}} be designed to improve both computational efficiency and forecasting performance in {{< acr LV >}} net-load forecasting?
+:::
+
+@sec-four introduced {{< acr MLPF >}}, a multilayer perceptron architecture that encodes historical net-load and known future covariates separately, then combines them through lightweight fusion. Compared to statistical, tree-based, recurrent, and transformer-based models, {{< acr MLPF >}} delivers similar or better accuracy at significantly lower computational cost and supports forecasting horizons from one hour to one week. A lightweight {{< acr DNN >}} can therefore improve efficiency without sacrificing accuracy when its inputs are structured around known net-load drivers instead of being learned by a large generic sequence model.
+
+After establishing a lightweight forecasting architecture, the next step was to reliably quantify forecasting uncertainty.
+
+::: highlights
+**RQ3**. How can lightweight {{< acr DNN >}} models be developed to produce well-calibrated probabilistic forecasts without compromising forecasting accuracy?
+:::
+
+@sec-chapter-5 and @sec-conformal addressed producing reliable probabilistic forecasts with lightweight {{< acr DNN >}} models through two complementary approaches. First, {{< acr FPQR >}} introduced an adaptive quantile representation, enabling the model to learn both quantile fractions and values so the predictive distribution can adapt to changing conditions. Second, the work demonstrated that uncertainty estimation and calibration are distinct tasks. This led to {{< acr MLPGAM >}}, a second lightweight {{< acr DNN >}} architecture extending {{< acr MLPF >}} with group-additive components, combined with horizon-wise adaptive conformal calibration into a lightweight probabilistic forecasting framework. These developments show that reliable probabilistic forecasting requires both an expressive representation of predictive uncertainty and a dedicated calibration mechanism. Well-calibrated lightweight forecasts depend not only on the forecasting architecture, but also on explicit calibration of uncertainty across forecast horizons.
+
+While RQ3 addressed uncertainty in single-target net-load forecasting, practical network operation requires decisions based on multiple interdependent variables. RQ4 therefore extended the framework from single-target forecasting to multi-target probabilistic forecasting.
+
+::: highlights
+**RQ4**. How can lightweight {{< acr DNN >}}-based models be designed to generate well-calibrated multi-target probabilistic forecasts of {{< acr LV >}} network variables for uncertainty-aware network decision-making?
+:::
+
+@sec-multi-target showed that a single lightweight backbone can jointly forecast active power, reactive power, and voltage, providing qualified support for **RQ4**. Under a common backbone, the probabilistic heads differ less in marginal accuracy than in the information their outputs provide. The closed-form Laplace distribution gives the most consistent single-target event probabilities, whereas {{< acr FPQR >}} performs well when the predictive distribution changes shape with operating conditions. For quantities that combine targets or lead times, an empirical copula of recent observations is the main source of improvement, and the value of each forecast type depends on the operational decision it supports.
+
+This thesis makes five principal contributions. First, it establishes a methodological framework for net-load forecasting and probabilistic evaluation, featuring reproducible benchmarking, rigorous statistical testing, a signal-characterisation and rank-fusion method for feature selection, and the {{< acr CWE >}} metric as a bounded diagnostic for probabilistic forecasting. Building on this, the thesis introduces {{< acr MLPF >}}, a lightweight deep-learning architecture for net-load forecasting that delivers competitive performance while significantly reducing computational cost compared to more complex recurrent and transformer-based models.
+
+The thesis extends lightweight forecasting to uncertainty quantification through two complementary developments. First, {{< acr FPQR >}} learns both quantile fractions and quantile values, adapting predictive uncertainty to changing operating conditions. Second, {{< acr MLPGAM >}}, a second lightweight {{< acr DNN >}} architecture extending {{< acr MLPF >}} with group-additive components, integrates horizon-wise adaptive conformal calibration, demonstrating that reliable uncertainty estimation requires explicit calibration as well as accurate forecasting. Together, these advances provide an efficient framework for probabilistic net-load forecasting.
+
+Expanding on the single-target forecasting framework, this research introduces multi-target probabilistic forecasting for active power, reactive power, and voltage in {{< acr LV >}} networks. It demonstrates that a single lightweight forecasting backbone can jointly predict interdependent network variables. Effective decision-making requires both calibrated marginal forecasts and explicit representation of dependencies across targets and forecast horizons. Empirical copulas offer a practical approach for constructing coherent multi-target scenarios to support operational decisions.
+
+All methods were implemented and evaluated using two open-source software frameworks developed in this research: `Twiga` [@faustine2026twiga], which offers forecasting, benchmarking, and evaluation capabilities, and `Popo` [@faustine2026popo], which supports simulation of distribution-network scenarios and generation of multi-target datasets. Together, these tools ensure the full reproducibility of the experiments presented in this thesis.
+
+Collectively, these contributions show that lightweight machine-learning models can deliver accurate, reliable, and operationally valuable forecasts for {{< acr LV >}} distribution networks. They offer {{< acr DSO >}}s forecasting frameworks that are computationally efficient for large-scale deployment, reliable for risk-aware decision-making, and capable of representing the joint behavior of critical network variables as {{< acr DER >}} penetration increases.
+
+## Future Work Directions
+
+Several research directions arise from the limitations identified throughout the thesis. These opportunities span data availability, uncertainty modelling, calibration, dependence modelling, and decision-centric forecasting.
+
+The single-target studies use data from two measured substations in European networks, while three of the four multi-target records are simulated. Applying the proposed methods to additional measured substations from other regions, as well as to measured active power, reactive power, and voltage records with documented constraint violations, would clarify how well the findings generalise and how much decision value transfers from simulation to real-world operation. The feature-relevance analysis of @sec-chapter3 was likewise conducted on two {{< acr PV >}}-dominated networks and should be repeated on wind-, {{< acr EV >}}-, and heating-dominated networks. It should also be broadened to candidate features not considered in this thesis, namely holiday indicators and composite weather variables, such as apparent temperature, that combine several meteorological drivers.
+
+In addition to broadening the range of networks studied, it is important to improve how exogenous uncertainty is addressed. Forecast accuracy is still sensitive to the quality of irradiance forecasts. Incorporating weather-forecast uncertainty into net-load forecasts, for example by using generative models of exogenous variables, and developing methods that explicitly handle missing or noisy covariates, could enhance robustness in real-world conditions.
+
+Although the proposed forecasting frameworks deliver strong probabilistic performance, maintaining calibration under non-stationary conditions is still challenging. Conformal prediction provides coverage guarantees over the entire test period, but coverage declines when test windows span multiple seasons. Future research could focus on calibration procedures that weight recent or seasonally similar errors, update online, or operate directly at the decision level instead of the interval level. Extending horizon-wise conformal calibration to multi-target outputs, so that joint scenarios of {{< acr P >}}, {{< acr Q >}}, and {{< acr V >}} carry coverage guarantees, is a further direction.
+
+Representing dependence in multi-target forecasts is closely linked to calibration. The empirical copula based on recent observations effectively captures typical dependence structures but provides limited examples of rare events. Conditioning the copula template on weather or season, or jointly learning dependence and marginal distributions, could improve forecasts of rare overloads and voltage excursions.
+
+The primary value of forecasting is its support for operational decision-making. Future research should integrate the proposed forecasting and uncertainty-quantification methods into applications such as load levelling, peak shaving, storage scheduling, and coordination of active and reactive power between {{< acr DSO >}}s and {{< acr TSO >}}s [@chapaloglou_smart_2019; @iliadis_energy_2021; @silva_estimating_2018; @soares_reactive_2020]. Assessing forecasts based on operating costs, constraint violations, and network performance would offer a more comprehensive evaluation of their practical value. Expanding these methodologies to other voltage levels and distributed-generation technologies, such as wind generation, would further increase their applicability.
+
+In conclusion, this thesis shows that lightweight machine-learning models can deliver accurate, efficient, and operationally valuable forecasts for {{< acr LV >}} distribution networks. The results highlight that forecasting performance relies on predictive accuracy, uncertainty quantification, calibration, and representing dependence between network variables. By establishing methodological foundations for net-load forecasting, introducing lightweight probabilistic frameworks, and extending them to multi-target decision support, this research advances data-driven {{< acr LV >}} network forecasting. These methods offer a practical path toward uncertainty-aware operation of increasingly decentralised electricity networks.

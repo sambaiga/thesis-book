@@ -12,6 +12,8 @@ book:
   title: "Efficient and Robust Machine Learning for Net-Load Forecasting in Low-Voltage Distribution Systems"
   subtitle: "PhD thesis, Instituto Superior Técnico, Universidade de Lisboa, 2026"
   author: Anthony Faustine
+  appendices:
+    - appendices/appendix-b.qmd
   chapters:
     - index.qmd
     - acknowledgements.qmd
@@ -19,6 +21,7 @@ book:
     - resumo.qmd
     - acronyms.qmd
     - chapters/01-introduction.qmd
+    - chapters/08-conclusion.qmd
     - references.qmd
 
 bibliography: references.bib

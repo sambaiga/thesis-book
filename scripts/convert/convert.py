@@ -56,7 +56,8 @@ def replace_macros(text: str, tok: Tokens) -> str:
     text = re.sub(r"\\(acp|ac)\{([^{}]+)\}", acr, text)
 
     def ref(m: re.Match) -> str:
-        return tok.add("; ".join("@" + ident(k.strip()) for k in m.group(1).split(",")))
+        refs = ["@" + ident(k.strip()) for k in m.group(1).split(",")]
+        return tok.add(refs[0] if len(refs) == 1 else ", ".join(refs[:-1]) + " and " + refs[-1])
 
     text = re.sub(r"\\[cC]ref\{([^{}]+)\}", ref, text)
     text = re.sub(r"\\label\{([^{}]+)\}", lambda m: tok.add("{#" + ident(m.group(1)) + "}"), text)
@@ -117,7 +118,8 @@ def figure(body: str, tok: Tokens) -> str:
 
 
 def convert(src: Path) -> str:
-    text = strip_comments(src.read_text())
+    text = re.sub(r"\\begin\{comment\}.*?\\end\{comment\}", "", src.read_text(), flags=re.S)
+    text = strip_comments(text)
     tok = Tokens()
     title = re.search(r"\\fancychapter\{([^{}]+)\}", text).group(1)
     text = re.sub(r"\\fancychapter\{[^{}]+\}|\\cleardoublepage|\\centering", "", text)
