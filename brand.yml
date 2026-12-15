@@ -8,19 +8,13 @@ meta:
 
 logo:
   images:
-    kinyonga-mark:
-      path: assets/mark.svg
-      alt: kinyonga
-    kinyonga-logo:
-      path: assets/logo.svg
-      alt: kinyonga
-    kinyonga-logo-dark:
-      path: assets/logo-dark.svg
-      alt: kinyonga
-  small: kinyonga-mark
+    ist-logo:
+      path: assets/ist-logo.png
+      alt: Instituto Superior Técnico
+  small: ist-logo
   medium:
-    light: kinyonga-logo
-    dark: kinyonga-logo-dark
+    light: ist-logo
+    dark: ist-logo
 
 color:
   palette:
