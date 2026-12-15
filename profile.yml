@@ -1,0 +1,10 @@
+# Who you are: read by every document of the project (letter, CV, slides, one-pager) through `metadata-files`.
+# The contact details sit under `identity` because names such as `website` and `email` mean something to Quarto.
+author: Anthony Faustine
+identity:
+  email: sambaiga@gmail.com
+  phone: "+000 000 000 000"
+  location: City, Country
+  url: example.org
+  linkedin: sample
+  github: sample

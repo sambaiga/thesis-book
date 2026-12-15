@@ -1,0 +1,5 @@
+# Front matter {.unnumbered}
+
+This book is the web and print edition of the PhD thesis of Anthony Faustine, supervised by Doctor Amâncio Lucas de Sousa
+Pereira and Doctor Duarte Nuno Jardim Nunes. The submitted LaTeX PDF remains the official record. The chapters are
+converted from the LaTeX source without changes to their content.
