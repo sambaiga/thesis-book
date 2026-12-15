@@ -1,11 +1,31 @@
-# Front matter {.unnumbered}
+::: {.content-visible when-format="html"}
+# Efficient and Robust Machine Learning for Net-Load Forecasting in Low-Voltage Distribution Systems {.unnumbered}
+
+**Anthony Faustine**
+
+Supervisor: Doctor Amâncio Lucas de Sousa Pereira\
+Co-Supervisor: Doctor Duarte Nuno Jardim Nunes
+
+Thesis approved in public session to obtain the PhD Degree in Computer Science and Engineering\
+Jury final classification: Pass with Distinction
+
+**Jury**
+
+Chairperson: Doctor Miguel Leitão Bignolas Mira da Silva, Instituto Superior Técnico, Universidade de Lisboa
+
+Members of the Committee:
+
+- Doctor Jethro Browell, School of Mathematics & Statistics, University of Glasgow, Scotland, United Kingdom
+- Doctor João Francisco Alves Martins, Faculdade de Ciências e Tecnologia, Universidade Nova de Lisboa
+- Doctor Pedro Manuel Santos de Carvalho, Instituto Superior Técnico, Universidade de Lisboa
+- Doctor Amâncio Lucas de Sousa Pereira, Instituto Superior Técnico, Universidade de Lisboa
+
+2026
+:::
 
 ::: {.content-visible when-format="pdf"}
 ```{=latex}
 \includepdf[pages=-]{assets/first-page.pdf}
+\pagenumbering{roman}
 ```
 :::
-
-This book is the web and print edition of the PhD thesis of Anthony Faustine, supervised by Doctor Amâncio Lucas de Sousa
-Pereira and Doctor Duarte Nuno Jardim Nunes. The submitted LaTeX PDF remains the official record. The chapters are
-converted from the LaTeX source without changes to their content.

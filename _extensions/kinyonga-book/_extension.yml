@@ -75,8 +75,6 @@ contributes:
         - latex/page-style.tex
       include-before-body:
         - latex/cover.tex
-      include-after-body:
-        - latex/back-page.tex
       format-resources:
         - fonts/texgyreheros-regular.otf
         - fonts/texgyreheros-bold.otf

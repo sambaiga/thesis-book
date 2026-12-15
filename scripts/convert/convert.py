@@ -132,7 +132,8 @@ def convert(src: Path) -> str:
     md = re.sub(r"ZZFIGBLOCKZZ|ZZFIGBLOCK(\d+)ZZ", lambda m: f"ZZTOK{m.group(1)}ZZ", md)
     md = tok.restore(md)
     md = re.sub(r"^(#{2,} .*)\n\n\{(#sec-[^}]+)\} ?", r"\1 {\2}\n\n", md, flags=re.M)
-    return f"# {title} {{#{ident(label)}}}\n\n{md}\n"
+    arabic = '::: {.content-visible when-format="pdf"}\n```{=latex}\n\\pagenumbering{arabic}\n```\n:::\n\n' if src.name == "Chapter-1.tex" else ""
+    return f"{arabic}# {title} {{#{ident(label)}}}\n\n{md}\n"
 
 
 if __name__ == "__main__":

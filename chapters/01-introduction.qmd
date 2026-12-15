@@ -1,3 +1,9 @@
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\pagenumbering{arabic}
+```
+:::
+
 # Introduction {#sec-intro}
 
 ## The Power Grid in the Age of the Energy Transition
