@@ -288,6 +288,7 @@ def figure(body: str, tok: Tokens) -> str:
 # ---- tables ------------------------------------------------------------------------------------------------------
 def cell_md(cell: str, tok: Tokens) -> str:
     cell = cell.strip()
+    cell = re.sub(r"\s*(\$\\pm\$)\s*", "\u00a0\\1\u00a0", cell)  # keep mean ± deviation on one line
     cell = re.sub(r"\\multirow\{\d+\}\{\*\}\{" + BRACES + r"\}", r"\1", cell)
     cell = re.sub(r"\\multicolumn\{\d+\}\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
     cell = re.sub(r"\\parbox\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
@@ -314,10 +315,12 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
         aligns.append({"l": ":--", "c": ":-:", "r": "--:"}.get(m.group(0), ":--"))
     content = re.sub(r"\\(?:toprule|midrule|bottomrule|hline)|\\cmidrule(?:\([a-z]+\))?\{[^{}]*\}|\\arrayrulecolor\{\w+\}", "", tab.group(2))
     rows = []
+    pm_cols: set[int] = set()
     for chunk in re.split(r"\\\\(?:\[[^\]]*\])?", content):
         if not chunk.strip():
             continue
         cells = re.split(r"(?<!\\)&", chunk)
+        pm_cols.update(j for j, c in enumerate(cells) if "\\pm" in c)
         row = []
         for c in cells:
             span = re.match(r"\s*\\multicolumn\{(\d+)\}", c)
@@ -326,7 +329,6 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
     width = max(len(r) for r in rows)
     aligns = aligns[:width] + [":--"] * (width - len(aligns))
     rows = [r + [""] * (width - len(r)) for r in rows]
-    rows = [[re.sub(r" (\$\\pm\$) ", "\u00a0\\1\u00a0", c) for c in r] for r in rows]  # keep mean ± deviation on one line
     out = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join(aligns) + "|"]
     out += ["| " + " | ".join(r) + " |" for r in rows[1:]]
     caption = tex_to_md(cap.group(1), tok) if cap else ""
@@ -334,10 +336,16 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
     for i in range(width):
         longest = 0
         for r in rows:
-            t = re.sub(r"\{\{<[^>]*>\}\}", "XXXXXX", r[i])
+            t = re.sub(r"\{\{<[^>]*>\}\}", "XXXXXXXXXX", r[i])
             t = re.sub(r"ZZTOK\d+ZZ|\[@[^\]]*\]|\^\[.*?\]|\[\*{0,2}|\*{0,2}\]\{[^}]*\}", "X", t)
-            longest = max(longest, max((len(w) for w in t.split()), default=0), min(len(t), 28))
+            longest = max(longest, max((len(w) for w in re.split(r"[ \t]+", t)), default=0), min(len(t), 28))
         sizes.append(max(longest, 5))
+    # Columns of mean ± deviation values share one width so that no value wraps.
+    pm = sorted(i for i in pm_cols if i < width)
+    if pm:
+        top = min(max(sizes[i] for i in pm), 14)  # "0.094 ± 0.008" is 13 characters wide
+        for i in pm:
+            sizes[i] = top
     widths = [round(100 * v / sum(sizes)) for v in sizes]
     block = "\n".join(out) + f"\n\n: {caption} {{#{ident(label.group(1))} tbl-colwidths=\"{widths}\"}}"
     if "\\tablescaled" in body:
