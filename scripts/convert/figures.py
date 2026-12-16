@@ -15,9 +15,10 @@ for raw in dict.fromkeys(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^{}]+)
         src = src.with_suffix(".pdf")
     dst_dir = Path("figures") / src.parent.name.lower()
     dst_dir.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_.]", "-", src.stem)).strip("-")  # no spaces or brackets in file names
     if src.suffix.lower() == ".pdf":
-        subprocess.run(["pdftocairo", "-svg", str(src), str(dst_dir / f"{src.stem}.svg")], check=True, stderr=subprocess.DEVNULL)
+        subprocess.run(["pdftocairo", "-svg", str(src), str(dst_dir / f"{stem}.svg")], check=True, stderr=subprocess.DEVNULL)
     else:
-        shutil.copy(src, dst_dir / src.name)
+        shutil.copy(src, dst_dir / f"{stem}{src.suffix}")
     count += 1
 print(count, "figures converted")

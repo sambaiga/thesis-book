@@ -78,17 +78,7 @@ Performance metrics provide a means of ranking forecasting methods but do not in
 Forecast comparison is commonly performed using the {{< acr DM >}} and {{< acr GW >}} tests [@petropoulos_forecasting_2022]. The {{< acr DM first_use=false >}} test evaluates the null hypothesis of equal predictive accuracy between two forecasting methods using the loss-differential series
 
 $$
-\Delta_{d,h}^{1,2}
-=
-\textcolor[HTML]{107591}{\mathcal{L}}
-(
-\epsilon_{d,h}^{1}
-)
--
-\textcolor[HTML]{107591}{\mathcal{L}}
-(
-\epsilon_{d,h}^{2}
-),
+\Delta_{d,h}^{1,2} = \textcolor[HTML]{107591}{\mathcal{L}} ( \epsilon_{d,h}^{1} ) - \textcolor[HTML]{107591}{\mathcal{L}} ( \epsilon_{d,h}^{2} ),
 $$ {#eq-ch3-1}
 
 where $\epsilon_{d,h}^{k}$ denotes the prediction error of model $k$ for day $d$ and hour $h$, and $\textcolor[HTML]{107591}{\mathcal{L}}(\cdot)$ is a forecasting loss function. The test is independent of the specific loss employed and therefore applies to both deterministic and probabilistic forecasting measures, including {{< acr MAE first_use=false >}}, {{< acr MSE first_use=false >}}, {{< acr CRPS first_use=false >}}, pinball loss, and interval scores. Because multi-step forecasting typically produces serially correlated loss differentials, we need a heteroscedasticity- and autocorrelation-consistent variance estimator. Throughout this thesis, we use a Bartlett-kernel estimator. The {{< acr GW first_use=false >}} test [@giacomini2006tests] addresses a limitation of the {{< acr DM first_use=false >}} framework by evaluating conditional predictive ability. In particular, it remains valid when competing forecasting models are estimated using the same dataset, including cases where one model is nested within another. Such comparisons frequently arise when evaluating a proposed method against simplified variants of the same architecture.
@@ -156,10 +146,7 @@ No single measure in this list is universally appropriate. For example, a rank-b
 Rather than picking one measure and accepting its blind spot, or averaging raw scores on incomparable scales, this thesis follows the rank-aggregation literature [@Dwork2001; @Kolde2012] and combines each measure’s ranking of the candidates via the Borda count. Rank aggregation of this kind has been shown to approximate the Kemeny-optimal consensus ordering (the ordering minimising total pairwise disagreement with the input rankings) at low computational cost [@Dwork2001], and to be more robust to noise or an idiosyncratic individual ranking than any single ranker, a property established for combining heterogeneous statistical rankings in the meta-analysis literature [@Kolde2012]. For a candidate variable $x_j$, the fused score is
 
 $$
-B(x_j)
-=
-\sum_{m=1}^{M}
-r_m(x_j),
+B(x_j) = \sum_{m=1}^{M} r_m(x_j),
 $$ {#eq-borda}
 
 where $r_m(x_j)$ denotes the rank assigned to $x_j$ by relevance measure $m$, and $M$ is the total number of measures considered ($M=6$ above). Candidates are ordered by ascending $B(x_j)$, with a lower score indicating stronger consensus across measures that a candidate is relevant. Because the fused score is based on ranks rather than raw statistics, it remains meaningful even when the constituent measures have incomparable units or scales, and a single measure’s disagreement with the majority (as in @fig-ch3-dss-eu-disagreement) is outvoted rather than left unresolved.
@@ -508,6 +495,12 @@ Two forecasts on {{< acr MLVS-PT first_use=false >}} with similar aggregate perf
 
 @fig-contrasting-cases reports what each metric concludes on the pooled evaluation set, and @tbl-per-fold-pt and @tbl-per-fold-uk report the same comparison fold by fold.
 
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
 |  | **{{< acr NRMSE first_use=false >}}** | **{{< acr WS first_use=false >}}** |  | **{{< acr CRPS first_use=false >}}** |  | **{{< acr CWE first_use=false >}}** |  | **{{< acr CWE first_use=false >}} strat.** |  |
 |:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **Fold** | both | cond. | const. | cond. | const. | cond. | const. | cond. | const. |
@@ -526,9 +519,21 @@ Two forecasts on {{< acr MLVS-PT first_use=false >}} with similar aggregate perf
 
 : Fold-level comparison on {{< acr MLVS-PT first_use=false >}} at $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$. The two cases share a point forecast, so the {{< acr NRMSE first_use=false >}} column applies to both. For every other metric, the first column is the conditional forecast and the second the constant-width forecast. {#tbl-per-fold-pt tbl-colwidths="[12, 8, 8, 9, 8, 9, 8, 9, 19, 9]"}
 
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
 By design, the {{< acr NRMSE first_use=false >}} is identical for both cases, so we focus the comparison on the interval rather than the point forecast. @fig-margin-strip shows the fold-level results. Both proper scoring rules consistently prefer the conditional forecast across all eighteen folds, with a median advantage of $18.1\%$ for the interval score and $4.9\%$ for the {{< acr CRPS first_use=false >}}. In contrast, the marginal {{< acr CWE first_use=false >}} formulation always favours the constant-width forecast.
 
 For {{< acr MLVS-PT first_use=false >}}, the disagreement is numerically small, but it still shows that the marginal formulation lacks sufficient conditional resolution to distinguish the two forecasts. The stratified formulation consistently prefers the conditional forecast in every fold, with a median margin of $38.3\%$, matching the ordering of both proper scores. The {{< acr CWC first_use=false >}} is the only metric with a non-unanimous result, changing sign on one fold of {{< acr MLVS-PT first_use=false >}}.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
 
 |  | **{{< acr NRMSE first_use=false >}}** | **{{< acr WS first_use=false >}}** |  | **{{< acr CRPS first_use=false >}}** |  | **{{< acr CWE first_use=false >}}** |  | **{{< acr CWE first_use=false >}} strat.** |  |
 |:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -545,6 +550,12 @@ For {{< acr MLVS-PT first_use=false >}}, the disagreement is numerically small, 
 | s.d. | 0.011 | 0.11 | 0.15 | 0.012 | 0.014 | 0.014 | 0.003 | 0.057 | 0.029 |
 
 : Fold-level comparison on {{< acr SPS-UK first_use=false >}} at $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$, reported as in @tbl-per-fold-pt. {#tbl-per-fold-uk tbl-colwidths="[12, 8, 8, 9, 8, 9, 8, 9, 19, 9]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
 
 The agreement between stratified {{< acr CWE first_use=false >}} and the proper scores is even stronger on {{< acr SPS-UK first_use=false >}}, where the cost of ignoring time-varying uncertainty is greater. The larger margins therefore reflect differences in the forecasting problem rather than differences in metric behaviour.
 

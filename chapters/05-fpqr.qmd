@@ -1,0 +1,747 @@
+# Fully-Parameterised Quantile Regression for Probabilistic Net-Load Forecasting {#sec-chap-chapter-5}
+
+In {{< acr LV first_use=false >}} distribution networks, the increasing penetration of {{< acr DER first_use=false >}}s has amplified uncertainty in net-load behaviour. In particular, {{< acr PV first_use=false >}} generation is strongly influenced by weather conditions, resulting in substantial temporal variability that deterministic forecasting alone struggles to capture. While the models developed in @sec-chap-four provide accurate point forecasts, they do not quantify the uncertainty associated with future net-load trajectories, limiting their usefulness for risk-aware operational decision-making.
+
+This chapter addresses this limitation with {{< acr FPQR first_use=false >}}, a probabilistic forecasting framework in which a {{< acr DNN first_use=false >}} jointly learns quantile values and the quantile fractions at which to evaluate the conditional distribution. Unlike conventional quantile regression, where quantile levels are specified a priori, {{< acr FPQR first_use=false >}} learns an adaptive discretisation of the predictive distribution directly from data. Building on the efficient forecasting architecture developed in @sec-chap-four, the proposed approach aims to provide accurate, well-calibrated uncertainty estimates while maintaining computational efficiency for large-scale deployment in {{< acr LV first_use=false >}} networks.
+
+The central objective of this chapter is captured by the following research question:
+
+::: highlights
+**RQ3**. How can lightweight {{< acr DNN first_use=false >}} models be developed to produce well-calibrated probabilistic forecasts without compromising forecasting accuracy?
+:::
+
+This chapter addresses the probabilistic representation required by **RQ3**, while @sec-chap-conformal addresses its calibration. Answering this question establishes a practical probabilistic forecasting framework for distribution-system applications, enabling uncertainty-aware decision-making without sacrificing the scalability requirements of modern {{< acr DSO first_use=false >}} operations.
+
+This chapter features extracts from the following publications:
+
+::: publist
+1.  **Anthony Faustine**, Lucas Pereira, FPSeq2Q: Fully Parameterised Sequence to Quantile Regression for Net-Load Forecasting with Uncertainty Estimates. IEEE Transactions on Smart Grid 2022
+
+2.  **Anthony Faustine**, Nuno Nunes, Lucas Pereira, Efficiency through Simplicity: MLP-based Approach for Net-Load Forecasting with Uncertainty Estimates in Low-Voltage Distribution Networks. IEEE Transactions on Power Systems
+:::
+
+This chapter draws on the {{< acr FPQR first_use=false >}} formulation and {{< acr FPSe2Q >}} model of the first publication and on the probabilistic extension of {{< acr MLPF first_use=false >}} with {{< acr FPQR first_use=false >}}, {{< acr MLPQF >}}, in the second.
+
+The remainder of this chapter is structured as follows. To begin, @sec-sec-parameterised-qr motivates learning quantile fractions as an extension of conventional quantile regression. Building on this, @sec-sec-chap-5-fpqr-framework presents the {{< acr FPQR first_use=false >}} formulation. Subsequently, @sec-sec-fpqseq-paper1 and @sec-sec-mlpfpqr-paper2 describe two architectural implementations: the general sequence-to-quantile model {{< acr FPSe2Q first_use=false >}} and the lightweight {{< acr MLPQF first_use=false >}}, which employs the {{< acr MLPF first_use=false >}} backbone from @sec-chap-four. Next, @sec-chapter5-experiment-fpqr outlines the datasets, evaluation metrics, and experimental protocol. This is followed by @sec-sec-fpqr-results, which analyses forecasting performance relative to established probabilistic baselines, evaluates robustness under forecasted rather than observed weather inputs, and examines the accuracy-efficiency trade-off of the {{< acr MLPQF first_use=false >}} implementation. Finally, Section @sec-sec-fpq-conclusion summarises the findings and discusses the limitations of the proposed approach.
+
+## Motivation for Learning Quantile Fractions {#sec-sec-parameterised-qr}
+
+
+
+As discussed in @sec-sec-quantile-regression-chapter2, {{< acr QR first_use=false >}} provides a flexible framework for modelling conditional probability distributions through the quantile function
+
+$$
+p(\textcolor[HTML]{A6662D}{\mathbf{y}_H} \mid \textcolor[HTML]{A6662D}{\mathbf{x}_L}, \textcolor[HTML]{A6662D}{\mathbf{c}_T}) = \textcolor[HTML]{107591}{Q}_{\textcolor[HTML]{7035B7}{\theta}}(\textcolor[HTML]{7035B7}{\tau}) : [0,1] \rightarrow \mathbb{R},
+$$ {#eq-qr-definition}
+
+where the quantile function is defined as
+
+$$
+\textcolor[HTML]{107591}{Q}(\textcolor[HTML]{7035B7}{\tau}) = \inf \left\{ \textcolor[HTML]{A6662D}{x} \in \mathbb{R} : \textcolor[HTML]{7035B7}{\tau} \leq \textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{x}) \right\}.
+$$ {#eq-quantile-function}
+
+For multi-horizon forecasting, $\textcolor[HTML]{7035B7}{\tau}\in[0,1]$ denotes a set of $N\times H$ quantile probabilities satisfying
+
+$$
+\textcolor[HTML]{7035B7}{\tau}_{t}^{1} < \textcolor[HTML]{7035B7}{\tau}_{t}^{2} < \cdots < \textcolor[HTML]{7035B7}{\tau}_{t}^{N}, \qquad t=1,\ldots,H.
+$$ {#eq-fraction-constraints}
+
+The output of the quantile function satisfies
+
+$$
+P \left( \textcolor[HTML]{A6662D}{\mathbf{y}} \le \textcolor[HTML]{107591}{Q}_{\textcolor[HTML]{7035B7}{\theta}}(\textcolor[HTML]{7035B7}{\tau}) \right) = \textcolor[HTML]{7035B7}{\tau}.
+$$ {#eq-quantile-property}
+
+{{< acr QR first_use=false >}} itself fixes the probability levels of interest in advance [@Koenker1978], and most {{< acr DNN first_use=false >}}-based {{< acr QR first_use=false >}} approaches inherit this assumption, treating the quantile probabilities $\textcolor[HTML]{7035B7}{\tau}$ as specified a priori and focusing exclusively on learning the corresponding quantile values. In practice, these probability levels are typically chosen heuristically, often using uniformly spaced grids. Although simple and computationally convenient, fixed grids allocate representational capacity uniformly across the probability space, regardless of the underlying distribution’s structure. Consequently, they may devote excessive resolution to regions where the quantile function varies slowly while providing insufficient resolution in regions containing important distributional features.
+
+A natural question is whether this limitation is practically significant, or whether a sufficiently dense fixed grid would be adequate. The following analysis shows that the placement of quantile fractions fundamentally affects how accurately a distribution can be represented. Expanding the contribution of the $n$-th interval about its midpoint $\textcolor[HTML]{7035B7}{\hat{\tau}_n}$ yields
+
+$$
+\int_{\textcolor[HTML]{7035B7}{\tau_n}}^{\textcolor[HTML]{7035B7}{\tau_{n+1}}} \textcolor[HTML]{107591}{Q}(\textcolor[HTML]{7035B7}{\tau})\,d\textcolor[HTML]{7035B7}{\tau} = \textcolor[HTML]{107591}{Q}(\textcolor[HTML]{7035B7}{\hat{\tau}_n})\textcolor[HTML]{7035B7}{\Delta\tau_n} + \frac{(\textcolor[HTML]{7035B7}{\Delta\tau_n})^3}{24} \textcolor[HTML]{107591}{Q}''(\textcolor[HTML]{7035B7}{\hat{\tau}_n}) + O\!\left((\textcolor[HTML]{7035B7}{\Delta\tau_n})^5\right),
+$$ {#eq-taylor-quadrature}
+
+where $\textcolor[HTML]{7035B7}{\Delta\tau_n}
+=
+\textcolor[HTML]{7035B7}{\tau_{n+1}}
+-
+\textcolor[HTML]{7035B7}{\tau_n} .$ The leading approximation error therefore scales as
+
+$$
+(\textcolor[HTML]{7035B7}{\Delta\tau_n})^3 \left| \textcolor[HTML]{107591}{Q}''(\textcolor[HTML]{7035B7}{\hat{\tau}_n}) \right|.
+$$ {#eq-quadrature-error}
+
+Summing over all intervals and minimising the total approximation error subject to
+
+$$
+\sum_{n=1}^{N} \textcolor[HTML]{7035B7}{\Delta\tau_n} = 1
+$$ {#eq-grid-sum}
+
+gives the optimal allocation
+
+$$
+\textcolor[HTML]{7035B7}{\Delta\tau_n^{*}} \propto \left| \textcolor[HTML]{107591}{Q}''(\textcolor[HTML]{7035B7}{\hat{\tau}_n}) \right|^{-1/3}.
+$$ {#eq-optimal-grid}
+
+@eq-optimal-grid indicates that quantile intervals should narrow in regions where the quantile function has high curvature and widen where it varies more smoothly. Consequently, a uniform grid is optimal only when the quantile function’s curvature remains approximately constant across probability levels, a condition that rarely holds in practical forecasting applications. This inverse-cube-root scaling of interval width with local curvature mirrors the classical asymptotic result for optimal scalar quantizer design [@Zador1982; @GrafLuschgy2000], which establishes the same allocation principle for minimising reconstruction error under a fixed number of quantisation levels.
+
+The implications are particularly relevant to net-load forecasting, where the shape of the conditional distribution varies substantially throughout the day. During nighttime periods, when {{< acr PV first_use=false >}} generation is absent, net-load behaviour typically concentrates around a single operating regime, producing a narrow, nearly symmetric distribution. During daylight hours, however, uncertainty in {{< acr PV first_use=false >}} generation can lead to multimodal behaviour corresponding to substantially different operating conditions under clear-sky and overcast weather patterns. In such situations, the regions of greatest distributional complexity are unlikely to coincide with a predefined uniform quantile grid.
+
+::: {#fig-fpqr-shape layout="[[31,31,31]]"}
+![A day of forecasts](../figures/chapter-5/fig_fpqr_day_fan.svg){#fig-fpqr-day}
+
+![Night](../figures/chapter-5/fig_fpqr_recon_night.svg){#fig-fpqr-night}
+
+![Midday](../figures/chapter-5/fig_fpqr_recon_midday.svg){#fig-fpqr-midday}
+
+Limitations of fixed quantile grids for net-load forecasting. (a) Predictive distributions represented by $N=9$ quantile trajectories over one day. (b) Uniform and adaptive quantile placement perform similarly for a narrow unimodal distribution. (c) Adaptive placement reconstructs a broader bimodal distribution more accurately.
+:::
+
+@fig-fpqr-shape illustrates these effects. For the nighttime distribution, both uniform and adaptive grids yield similar reconstructions because the distribution is relatively simple. In contrast, for the midday distribution, uniformly spaced quantiles cluster in low-density regions and fail to resolve either mode adequately. Adaptive quantile placement instead allocates representation where it is most informative, resulting in a more faithful approximation of the underlying distribution. The example demonstrates that no single fixed quantile grid is optimal across all operating conditions.
+
+These observations motivate the central idea of {{< acr FPQR first_use=false >}}. Rather than specifying quantile fractions a priori, {{< acr FPQR first_use=false >}} learns both the quantile values and their associated probability levels directly from data. This lets the model adapt its discretisation of the predictive distribution to the forecasting context, improving distributional representation without increasing the number of predicted quantiles.
+
+The next section introduces the proposed {{< acr FPQR first_use=false >}} framework and describes how the quantile fractions and quantile values are learned jointly through the {{< acr FPN >}} and {{< acr QVN >}}.
+
+## The Proposed FPQR Framework {#sec-sec-chap-5-fpqr-framework}
+
+The analysis presented in the previous subsection established that the placement of quantile fractions is not merely a modelling choice, but a fundamental factor governing the accuracy with which a conditional distribution can be represented. In particular, @eq-optimal-grid demonstrated that the optimal allocation of quantile fractions depends on the local curvature of the quantile function, implying that regions of high distributional complexity require greater representational capacity than regions where the quantile function varies smoothly. Consequently, no fixed quantile grid can be expected to perform optimally across all operating conditions.
+
+Two adaptive quantile regression methods have since addressed this limitation. The {{< acr IQN >}}, introduced by [@dabney18a], conditions a neural network on arbitrary probability levels through a cosine embedding of $\tau$. Rather than restricting prediction to a predefined set of quantiles, {{< acr IQN first_use=false >}} evaluates the quantile function at probability levels sampled during training, providing a substantially more flexible representation of uncertainty than conventional fixed-grid quantile regression.
+
+Building upon this idea, {{< acr FPQR first_use=false >}} [@yang2019fully] extends adaptation one step further by learning the quantile fractions themselves. Instead of evaluating the quantile function at user-specified probability levels, {{< acr FPQR first_use=false >}} employs a proposal network trained using a 1-Wasserstein objective to identify informative locations in probability space. As a result, the model is able to concentrate quantile evaluations in regions where they contribute most to representing the underlying distribution. This behaviour is closely aligned with the optimal allocation principle implied by @eq-optimal-grid, enabling the discretisation of the predictive distribution to adapt to the local structure of the quantile function.
+
+Although these developments represent significant progress in adaptive quantile regression, both were formulated for single-step prediction [@dabney18a; @yang2019fully] and therefore do not directly address the additional challenges associated with multi-horizon probabilistic forecasting. In multi-step forecasting, both the location and shape of the predictive distribution may vary substantially across lead times, making the efficient allocation of quantile fractions particularly important. Addressing this limitation motivates the extension of {{< acr FPQR first_use=false >}} proposed in this chapter.
+
+::: {#fig-fpqv layout="[[20,25]]"}
+![FPN](../figures/chapter-6/FPN.svg){#fig-fpn}
+
+![QVN](../figures/chapter-6/QVN-2.svg){#fig-qvn}
+
+Components of the proposed {{< acr FPQR first_use=false >}}. (a) illustrates the {{< acr FPN first_use=false >}}, which generates adaptive quantile fractions. (b) illustrates the {{< acr QVN first_use=false >}}, which estimates the corresponding quantile values.
+:::
+
+The proposed framework consists of two complementary neural components as shown in @fig-fpqv. The {{< acr FPN first_use=false >}} determines the probability levels at which to evaluate the quantile function, while the {{< acr QVN first_use=false >}} estimates the corresponding quantile values. Together, these components learn an adaptive discretisation of the predictive distribution, concentrating representational capacity where it best describes uncertainty.
+
+The following subsections describe the probabilistic representation {{< acr FPQR first_use=false >}} adopts and the mechanisms used to learn both the quantile fractions and the associated quantile values.
+
+### Predictive Distribution Representation {#sec-sub-chap-5-distribution-rep}
+
+
+
+For each forecasting horizon $t$, the proposed {{< acr FPQR first_use=false >}} framework represents the conditional distribution through a learned set of quantile fractions and their corresponding quantile values. Specifically,
+
+$$
+p(\textcolor[HTML]{A6662D}{y_t} \mid \textcolor[HTML]{A6662D}{\mathbf{x}_L}, \textcolor[HTML]{A6662D}{c_t}) = \left\{ \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{1}} \right), \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{2}} \right), \ldots, \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{N}} \right) \right\}.
+$$ {#eq-fpqr-distribution}
+
+The dependence of $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}$ on the inputs $\textcolor[HTML]{A6662D}{\mathbf{x}_L}$ and $\textcolor[HTML]{A6662D}{c_t}$ in @eq-fpqr-distribution is only through the backbone’s shared feature representation $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh})$, introduced in @sec-sub-chap-5-fpn; and formalised in @sec-sec-fpqseq-paper1 and @sec-sec-mlpfpqr-paper2.
+
+Unlike conventional {{< acr QR first_use=false >}}, which evaluates the quantile function at a predefined set of probability levels, {{< acr FPQR first_use=false >}} jointly learns both the quantile fractions $\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}}$ and the corresponding quantile values $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}})$. Consequently, discretising the predictive distribution becomes part of the optimisation problem rather than a fixed design choice set before training. In this way, the framework simultaneously learns where to evaluate the quantile function and what values it should take there.
+
+This distinction is particularly important in probabilistic net-load forecasting. As shown in @fig-fpqr-shape, the conditional distribution can vary substantially across operating conditions, from narrow unimodal distributions during periods of limited uncertainty to broad multimodal distributions driven by weather-dependent {{< acr PV first_use=false >}} generation. By letting the quantile locations adapt, {{< acr FPQR first_use=false >}} can allocate representational capacity to regions of greater distributional complexity without increasing the number of predicted quantiles.
+
+The following subsection describes the {{< acr FPN first_use=false >}}, which generates ordered quantile fractions that satisfy the constraints in @eq-fraction-constraints.
+
+### Fraction Proposal Network {#sec-sub-chap-5-fpn}
+
+The {{< acr FPN first_use=false >}} generates quantile fractions that satisfy the ordering constraints in @eq-fraction-constraints. Rather than relying on a predefined quantile grid, as illustrated in @fig-mlpfqr, the {{< acr FPN first_use=false >}} learns where to evaluate the quantile function, allowing the discretised predictive distribution to adapt to the characteristics of the underlying conditional distribution.
+
+::: {#fig-mlpfqr layout="[[25,25]]"}
+![{{< acr QR first_use=false >}}](../figures/chapter-6/MLPQR.svg){#fig-mlpfq}
+
+![{{< acr FPQR first_use=false >}}](../figures/chapter-6/MLPFQR.svg){#fig-mlpfpqr}
+
+{{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}}. The forecasting backbone produces the feature representation $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{hf})$. (a) illustrates conventional {{< acr QR first_use=false >}}, where quantile fractions are fixed, and only quantile values are learned. (b) illustrates the proposed {{< acr FPQR first_use=false >}}, where the {{< acr FPN first_use=false >}} and {{< acr QVN first_use=false >}} jointly learn both quantile fractions and quantile values.
+:::
+
+Given the shared feature representation $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh})$, the {{< acr FPN first_use=false >}} produces a set of interval boundaries according to
+
+$$
+\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{7035B7}{\tau}) = \textcolor[HTML]{107591}{\mathrm{FPN}} \left( \textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh}) \right),
+$$ {#eq-ch5-10}
+
+$$
+\textcolor[HTML]{7035B7}{\tau_{\theta t}^{1:N+1}} = \left[ \tau_0, \textcolor[HTML]{107591}{\mathrm{csumSoftmax}} \left( \textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{7035B7}{\tau}) \right) \right],
+$$ {#eq-ch5-11}
+
+where $\tau_0$ is a vector of zeros. By construction, $\textcolor[HTML]{7035B7}{\tau_{\theta t}^{1}}=0$ and $\textcolor[HTML]{7035B7}{\tau_{\theta t}^{N+1}}=1$, ensuring that the entire probability space is represented.
+
+For a vector of unconstrained network outputs $\textcolor[HTML]{A6662D}{\mathbf{x}}=(\textcolor[HTML]{A6662D}{x_1},\ldots,\textcolor[HTML]{A6662D}{x_{N}})$, the Softmax function converts these into a set of $N$ positive values that sum to one,
+
+$$
+\textcolor[HTML]{107591}{\mathrm{Softmax}}(\textcolor[HTML]{A6662D}{x_k}) = \frac{\exp(\textcolor[HTML]{A6662D}{x_k})}{\sum_{j=1}^{N}\exp(\textcolor[HTML]{A6662D}{x_j})}, \qquad k=1,\ldots,N,
+$$ {#eq-softmax}
+
+so each output can be read as the relative share of the $k$-th score among all $N$ scores. The cumulative Softmax operator adds up the shares from the first index to a given index $i$, so each partial sum can only be larger than the one before it. Applying this running sum to the $N$ Softmax shares therefore produces a sequence that increases monotonically from $0$ to $1$, which is exactly the ordered sequence of interval boundaries the {{< acr FPN first_use=false >}} needs:
+
+$$
+\textcolor[HTML]{107591}{\mathrm{csumSoftmax}}(\textcolor[HTML]{A6662D}{\mathbf{x}}) = \sum_{k=1}^{i} \textcolor[HTML]{107591}{\mathrm{Softmax}}(\textcolor[HTML]{A6662D}{x_k}),
+$$ {#eq-csumsoftmax}
+
+which guarantees a monotonic sequence of ordered interval boundaries satisfying the requirements of @eq-fraction-constraints. The resulting architecture is illustrated in @fig-fpn.
+
+The choice of Softmax normalisation follows directly from the imposed constraints. The {{< acr FPN first_use=false >}} must transform unconstrained network outputs into interval widths that remain non-negative while collectively summing to unity. Among all feasible interval allocations, the maximum-entropy solution introduces the fewest assumptions. Specifically, maximising
+
+$$
+- \sum_{n=1}^{N} \textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}} \log \left( \textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}} \right)
+$$ {#eq-max-entropy}
+
+subject to $\sum_{n=1}^{N}
+\textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}}
+=
+1$ yields the uniform allocation. Introducing the network scores as linear preference terms produces an entropy-regularised optimisation problem whose stationary point corresponds precisely to the Softmax transformation. Consequently, Softmax provides a principled mechanism for concentrating quantile fractions while simultaneously discouraging excessive collapse. This same principle reappears later through the explicit entropy regulariser introduced in @eq-entropy.
+
+The interval boundaries generated by the {{< acr FPN first_use=false >}} define a partition of probability space. Quantile fractions are subsequently obtained using interval midpoints,
+
+$$
+\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} = \frac{ \textcolor[HTML]{7035B7}{\tau_{\theta t}^{n}} + \textcolor[HTML]{7035B7}{\tau_{\theta t}^{n+1}} }{2}.
+$$ {#eq-midpoint}
+
+The interval-midpoint rule follows directly from the approximation analysis in @eq-taylor-quadrature. The leading reconstruction error within an interval is proportional to
+
+$$
+\int_{\textcolor[HTML]{7035B7}{\tau_{\theta t}^{n}}}^{\textcolor[HTML]{7035B7}{\tau_{\theta t}^{n+1}}} \left( \tau - \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} \right) d\tau,
+$$ {#eq-ch5-16}
+
+which vanishes only when the evaluation point coincides with the interval midpoint. Consequently, midpoint evaluation achieves approximation error of order $O\!\left(
+(\textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}})^3
+\right),$ whereas endpoint approximations achieve only $O\!\left(
+(\textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}})^2
+\right).$
+
+The midpoint rule therefore improves the accuracy with which the quantile function can be reconstructed without increasing the number of learned parameters. More importantly, it remains consistent with the adaptive allocation principle derived in @eq-optimal-grid, where both quantile placement and evaluation are determined by the local behaviour of the quantile function. The resulting fractions $\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}}$ identify the probability levels at which the predictive distribution should be sampled. The subsequent task is to estimate the corresponding quantile values, which is performed by the {{< acr QVN first_use=false >}} described in the following subsection.
+
+### Quantile Value Network {#sec-sub-chap-5-qvn}
+
+The {{< acr QVN first_use=false >}} estimates quantile values corresponding to the adaptive quantile fractions generated by the {{< acr FPN first_use=false >}}. Unlike conventional quantile regression approaches, which evaluate the conditional distribution at a fixed set of predefined probability levels, the proposed framework produces quantile fractions that vary across samples, forecasting horizons, and operating conditions. Consequently, the decoder must explicitly incorporate the learned probability levels when estimating quantile values. This formulation follows the central principle of {{< acr IQN first_use=false >}} [@dabney18a], wherein the quantile level is treated as an input to the quantile function.
+
+To facilitate this conditioning mechanism, the learned quantile fractions are first mapped into a continuous embedding space,
+
+$$
+\textcolor[HTML]{107591}{\Phi} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}} \right) = \textcolor[HTML]{107591}{\mathrm{TauEmb}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}} \right),
+$$ {#eq-tau-embedding}
+
+$$
+\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}} \right) = \textcolor[HTML]{107591}{\mathrm{Decoder}} \left( \left[ \textcolor[HTML]{107591}{\Phi} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}} \right) \odot \textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh}) \right] + \textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh}) \right).
+$$ {#eq-qvn-output}
+
+The embedding function $\textcolor[HTML]{107591}{\mathrm{TauEmb}}(\cdot)$ transforms the learned quantile fractions into a latent representation that can interact with the forecasting context encoded by $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh})$. The element-wise multiplicative operation conditions the latent representation on the target probability level, while the residual connection preserves contextual information extracted by the forecasting backbone. This architecture enables the decoder to evaluate the conditional quantile function at arbitrary learned probability levels rather than being restricted to a predefined quantile grid.
+
+The resulting quantile estimates
+
+$$
+\left\{ \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{1}} \right), \ldots, \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{N}} \right) \right\}
+$$ {#eq-ch5-19}
+
+constitute the adaptive discretisation of the predictive distribution defined in @eq-fpqr-distribution. Collectively, the learned quantile fractions and their associated quantile values provide a flexible representation of predictive uncertainty that adapts to the characteristics of each forecasting instance.
+
+Although these quantiles provide a discrete approximation of the conditional predictive distribution, many forecasting applications also require a single deterministic estimate for operational decision-making. The following subsection therefore describes how a point forecast is recovered from the adaptive quantile representation.
+
+### Point Forecast Estimation {#sec-sub-chap-5-point-forecast}
+
+Although {{< acr FPQR first_use=false >}} is formulated as a probabilistic forecasting framework, deterministic point forecasts remain necessary for both operational deployment and evaluation. A natural approach would be to select the quantile whose probability level is closest to $0.5$. However, once quantile fractions become adaptive, no guarantee exists that such a fraction will be present. This issue becomes particularly pronounced when the proposal network concentrates quantile fractions in regions of high probability density, leaving relatively few fractions near the median.
+
+For this reason, the point forecast is obtained as the interval-width-weighted average of all predicted quantiles:
+
+$$
+\textcolor[HTML]{A6662D}{\hat{y}_t} = \sum_{n=1}^{N} \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} \right) \textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}},
+$$ {#eq-point-forecast}
+
+where
+
+$$
+\textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}} = \textcolor[HTML]{7035B7}{\tau_{\theta t}^{n+1}} - \textcolor[HTML]{7035B7}{\tau_{\theta t}^{n}}.
+$$ {#eq-interval-width-fpqr}
+
+This estimator can be interpreted as a Riemann approximation of
+
+$$
+\int_{0}^{1} \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\tau) \, d\tau,
+$$ {#eq-conditional-mean}
+
+which corresponds to the conditional mean under the probability integral transform. Consequently, the point forecast utilizes information from every learned quantile rather than relying on a single probability level.
+
+Because the interval widths generated by the {{< acr FPN first_use=false >}} satisfy $\sum_{n=1}^{N}
+\textcolor[HTML]{7035B7}{\Delta\tau_{\theta t}^{n}}
+=
+1,$ the forecast defined in @eq-point-forecast is a valid convex combination of the predicted quantile values and therefore remains bounded within their range. This property is particularly desirable when the learned quantile grid becomes highly non-uniform, as frequently occurs when the proposal network allocates additional resolution to regions of greater distributional complexity.
+
+![Forward pass of the {{< acr FPQR first_use=false >}} head for a forecast on {{< acr MLVS-PT first_use=false >}}. Left: model stages, operations, and tensor dimensions, where $B$ is the batch size, $N$ the number of quantile slots, $H$ the forecast horizon, $D$ the number of targets, and $z$ the latent feature dimension. Right: corresponding tensor representations for a single time step. The bottom row shows the resulting quantile-function approximation, with learned quantile estimates connected by linear interpolation and held constant beyond the outermost quantiles.](../figures/chapter-5/fig_fpqr_pipeline.svg){#fig-fpqr-pipeline width="85%"}
+
+Selecting the quantile associated with the probability level nearest to $0.5$ is generally unsuitable in the proposed framework because the adaptive quantile grid does not guarantee adequate resolution around the median. In contrast, the weighted estimator in @eq-point-forecast remains well defined regardless of the distribution of learned quantile fractions. Moreover, the resulting point forecast is directly incorporated within the training objective introduced in @eq-loss-function, ensuring consistency between optimisation and inference.
+
+The complete inference procedure is illustrated in @fig-fpqr-pipeline. The figure summarises how the adaptive quantile fractions generated by the {{< acr FPN first_use=false >}} are transformed into quantile estimates through the embedding and decoding stages, ultimately yielding a discrete approximation of the predictive distribution. Both probabilistic outputs and the deterministic forecast defined in @eq-point-forecast are derived from this common representation.
+
+While the preceding subsections have described how {{< acr FPQR first_use=false >}} performs inference, effective learning requires separate objectives for estimating quantile values and quantile fractions. The following subsection therefore introduces the optimisation strategy used to train the {{< acr FPN first_use=false >}} and {{< acr QVN first_use=false >}}.
+
+### Loss Function and Training Procedure {#sec-sec-fpqr-loss}
+
+The preceding subsection described how the proposed {{< acr FPQR first_use=false >}} framework performs inference by jointly learning quantile fractions and their corresponding quantile values. Effective optimisation of these two components, however, requires distinct training signals. Quantile values must be calibrated to the observed data, whereas quantile fractions must be positioned such that the resulting discretisation provides an accurate representation of the conditional distribution. Consequently, the proposed training strategy combines objectives for quantile estimation, monotonicity preservation, quantile-fraction learning, and point forecasting within a unified optimisation framework.
+
+The parameters of the {{< acr QVN first_use=false >}} can, in principle, be optimised using the pinball loss introduced in @eq-pinball. However, as discussed in @sec-sec-quantile-regression-chapter2, the pinball loss contains a non-differentiable point at the origin, which may adversely affect optimisation stability when training deep neural networks [@Ostrovski2018]. To address this limitation, the proposed framework adopts the Huber quantile loss, following prior work that substitutes a smoothed approximation for the standard pinball loss to stabilise gradient-based quantile estimation [@Zheng2011; @Aravkin2014; @hatalis2019novel].
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\tau}} \big( \rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon) \big) = \frac{1}{T} \sum_{t=1}^{T} \sum_{n=1}^{N} \left| \textcolor[HTML]{7035B7}{\tau_t^n} - \mathbb{I} \{ \epsilon_{\tau_t^n}<0 \} \right| \frac{ \rho_{\textcolor[HTML]{8D5DC5}{\kappa}} ( \epsilon_{\tau_t^n} ) } {\textcolor[HTML]{8D5DC5}{\kappa}},
+$$ {#eq-pinball-buber-loss}
+
+where
+
+$$
+\epsilon_{\tau_t^n} = \textcolor[HTML]{A6662D}{y_t} - \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} \left( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} \right)
+$$ {#eq-ch5-24}
+
+denotes the quantile prediction error and $\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\cdot)$ is the Huber loss with threshold $\textcolor[HTML]{8D5DC5}{\kappa}$. For small residuals, the objective behaves quadratically, providing smooth gradients near the optimum. For larger residuals, the loss transitions to a linear regime, preserving the robustness properties of conventional quantile regression. Consequently, the Huber formulation retains the asymmetric weighting required for quantile estimation while improving optimisation behaviour relative to the standard pinball loss.
+
+Although @eq-pinball-buber-loss encourages accurate calibration of individual quantiles, it does not guarantee that the resulting estimates constitute a valid quantile function. Since quantile values at different probability levels are produced by separate output units of the same decoder, neighbouring quantiles may become inverted. Such crossings violate the monotonicity property of quantile functions and can lead to intervals with ill-defined empirical coverage [@Chernozhukov2010].
+
+To discourage these inversions, a squared hinge penalty with margin $\textcolor[HTML]{8D5DC5}{m}$ is added to the training objective:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\mathrm{nc}}} \big( \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}} ) \big) = \frac{\textcolor[HTML]{8D5DC5}{\kappa}} {T(N-1)} \sum_{t=1}^{T} \sum_{n=1}^{N-1} \left( \max \left[ 0, \textcolor[HTML]{8D5DC5}{m} - \Big( \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n+1}} ) - \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} ) \Big) \right] \right)^2 .
+$$ {#eq-penalty-loss}
+
+Here, $\textcolor[HTML]{8D5DC5}{\kappa}$ determines the magnitude of the penalty and $\textcolor[HTML]{8D5DC5}{m}$ specifies the minimum separation required between adjacent quantiles. The squared form yields a differentiable objective whose gradient increases with the magnitude of the violation while vanishing once the ordering constraint is satisfied. Consequently, monotonicity violations are discouraged without unnecessarily widening the forecast distribution or compromising sharpness [@shen2024noncrossing]. The type of failure addressed by this regularisation term is illustrated in @fig-fpqr-crossing.
+
+![Illustration of quantile crossing. Adjacent quantile estimates may invert in the absence of a non-crossing penalty, violating quantile-function monotonicity and compromising the validity of derived prediction intervals. This example is illustrative and not an experimental result.](../figures/chapter-5/fig_fpqr_crossing.svg){#fig-fpqr-crossing width="62%"}
+
+The non-crossing term acts as a soft constraint and therefore cannot guarantee monotonicity during inference. Once adjacent quantiles satisfy the margin requirement, the penalty contributes no additional gradient. As a result, monotonicity is encouraged rather than enforced. For this reason, the empirical crossing rate is reported alongside the forecasting results, while architectural approaches that guarantee monotonicity are identified as future work in @sec-sec-fpq-conclusion.
+
+Whereas the preceding objectives govern quantile values, they provide no mechanism for learning the quantile fractions themselves. To train the {{< acr FPN first_use=false >}}, the proposed framework adopts the 1-Wasserstein metric introduced by [@yang2019fully]. The Wasserstein distance measures how accurately the adaptive quantile grid approximates the underlying quantile function and is defined as
+
+$$
+\textcolor[HTML]{107591}{W_1} \Big( \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}} ), \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \tau ) \Big) = \sum_{t=1}^{T} \sum_{n=0}^{N-1} \int_{\tau_t^n}^{\tau_t^{n+1}} \left| \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \tau_t^n ) - \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}} ) \right| d\tau.
+$$ {#eq-ch5-26}
+
+and its derivative^[The closed form below assumes $\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}$ is non-decreasing in $\textcolor[HTML]{7035B7}{\tau}$, the property that @eq-penalty-loss encourages but does not guarantee. In general each term carries the absolute residual, and the expression reduces to the one given here once the correct ordering holds.] with respect to $\tau$ is given by
+
+$$
+\frac{\partial \textcolor[HTML]{107591}{W_1}}{\partial \tau} = \sum_{t=1}^{T} 2\textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\tau_t^n) - \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}}) - \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n-1}}).
+$$ {#eq-ch5-27}
+
+The corresponding gradient signal encourages quantile fractions to migrate towards regions where the quantile function is difficult to approximate. In this manner, the {{< acr FPN first_use=false >}} allocates representational capacity according to the complexity of the conditional distribution, consistent with the optimal allocation principle established in @eq-optimal-grid.
+
+The Wasserstein objective alone, however, admits a degenerate solution. The proposal network can reduce approximation error locally by concentrating the majority of quantile fractions within a small region of probability space while neglecting the remainder of the distribution. Once such collapse occurs, the gradient encouraging broader coverage becomes weak. To prevent this behaviour, an entropy regulariser is incorporated:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\mathcal{H}}} = -\textcolor[HTML]{8D5DC5}{\lambda_{\mathcal{H}}} \textcolor[HTML]{107591}{\mathcal{H}} ( \textcolor[HTML]{7035B7}{\Delta\tau_{\theta}} ),
+$$ {#eq-entropy}
+
+where $\textcolor[HTML]{107591}{\mathcal{H}}(\cdot)$ denotes the Shannon entropy of the learned interval widths. Since entropy is maximised by a uniform allocation, @eq-entropy acts in direct opposition to excessive concentration of the quantile grid. The hyperparameter $\textcolor[HTML]{8D5DC5}{\lambda_{\mathcal{H}}}$ therefore determines the degree to which the learned discretisation may depart from uniformity. The hyperparameter $\textcolor[HTML]{8D5DC5}{\lambda_{\mathcal{H}}}$ controls the trade-off between adaptive concentration and distributional coverage. Increasing its value encourages a more uniform allocation of quantile fractions, whereas smaller values permit greater adaptation to local distributional structure.
+
+Because the {{< acr FPN first_use=false >}} and {{< acr QVN first_use=false >}} optimise different objectives, their gradient signals are explicitly separated during training. This design permits quantile values to influence the Wasserstein objective while preventing the quantile-regression objective from directly modifying quantile fractions. A stop-gradient operator $\textcolor[HTML]{107591}{\operatorname{sg}}(\cdot)$ is therefore applied to the fractions supplied to the {{< acr QVN first_use=false >}}.
+
+$$
+\frac{\partial \textcolor[HTML]{107591}{\mathcal{L}_{\tau}}} {\partial \textcolor[HTML]{7035B7}{\theta}_{\mathrm{FPN}}} = \frac{\partial \textcolor[HTML]{107591}{\mathcal{L}_{\tau}}} {\partial \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}} \cdot \frac{\partial \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}} {\partial \textcolor[HTML]{107591}{\Phi}} \cdot \frac{\partial \textcolor[HTML]{107591}{\Phi}} {\partial \textcolor[HTML]{107591}{\operatorname{sg}} (\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}})} \cdot \underbrace{ \frac{\partial \textcolor[HTML]{107591}{\operatorname{sg}} (\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}})} {\partial \textcolor[HTML]{7035B7}{\theta}_{\mathrm{FPN}}} }_{=\,0}.
+$$ {#eq-decoupling}
+
+Since the final term is identically zero, gradients arising from the quantile estimation objective cannot update the {{< acr FPN first_use=false >}}. Consequently, the {{< acr QVN first_use=false >}} is trained using the quantile and non-crossing objectives, whereas the {{< acr FPN first_use=false >}} is trained using the Wasserstein and entropy objectives
+
+The quantile fractions determine how effectively the $N$-atom discretisation approximates the conditional distribution, while the quantile values determine calibration accuracy at those fractions. Combining the preceding objectives yields the overall optimisation problem
+
+$$
+\textcolor[HTML]{107591}{\mathrm{J}_{\textcolor[HTML]{7035B7}{\theta}}} \Big( \textcolor[HTML]{A6662D}{\mathbf{y}}, \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}} ( \textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}} ) \Big) = \frac{1}{K} \sum_{i=1}^{K} \Big[ \textcolor[HTML]{107591}{\mathcal{L}_{\tau}}^{\,i} + \textcolor[HTML]{107591}{\mathcal{L}_{\mathrm{nc}}}^{\,i} + \textcolor[HTML]{107591}{W_1}^{\,i} + \textcolor[HTML]{107591}{\mathcal{L}_{\mathcal{H}}}^{\,i} + \textcolor[HTML]{107591}{\mathcal{L}_{\hat{y}}}^{\,i} \Big].
+$$ {#eq-loss-function}
+
+The final term,
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\hat{y}}} = \textcolor[HTML]{8D5DC5}{\alpha}\, \mathrm{MSE} ( \textcolor[HTML]{A6662D}{\hat{y}_t}, \textcolor[HTML]{A6662D}{y} ) + (1-\textcolor[HTML]{8D5DC5}{\alpha}) \mathrm{MAE} ( \textcolor[HTML]{A6662D}{\hat{y}_t}, \textcolor[HTML]{A6662D}{y} ),
+$$ {#eq-ch5-31}
+
+directly supervises the point forecast defined in @eq-point-forecast. Although the weighted quantile average provides a consistent approximation of the conditional mean, the approximation remains finite-dimensional and is not explicitly constrained by the quantile calibration objective. Direct supervision therefore improves point forecasting performance without altering the calibration properties of individual quantile estimates.
+
+Collectively, these objectives establish a unified optimisation framework in which quantile estimation, monotonicity preservation, adaptive discretisation, and deterministic forecasting are learned simultaneously. This formulation provides the foundation for the empirical evaluation presented in the following chapter.
+
+## FPQR Neural Architecture
+
+The preceding sections introduced {{< acr FPQR first_use=false >}} as a framework that separates forecasting representation learning from adaptive quantile estimation. Formally, a forecasting backbone produces a latent representation $\phi({gh})$, while the {{< acr FPQR first_use=false >}} head $\Psi$ generates the corresponding predictive distribution:
+
+$$
+\textcolor[HTML]{107591}{\Psi}\!\left(\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{gh}); \textcolor[HTML]{7035B7}{\theta_\Psi}\right) = \left\{ \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}^{1}}), \ldots, \textcolor[HTML]{107591}{Q_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}^{N}}) \right\},
+$$ {#eq-backbone-head-contract}
+
+Because the {{< acr FPQR first_use=false >}} head operates solely on the latent representation, it can be combined with different forecasting backbones without modification. This section examines two such implementations: {{< acr FPSe2Q first_use=false >}}, the original proof-of-concept architecture, and {{< acr MLPQF first_use=false >}}, a computationally efficient implementation developed subsequently.
+
+### Fully Parameterized Sequence-to-Quantile Regression (FPSe2Q) {#sec-sec-fpqseq-paper1}
+
+{{< acr FPSe2Q first_use=false >}} constitutes the first implementation of the {{< acr FPQR first_use=false >}} framework and serves as a proof of concept demonstrating that adaptive quantile-fraction learning can be integrated with a broad class of {{< acr DNN first_use=false >}} forecasting architectures. To this end, {{< acr FPSe2Q first_use=false >}} adopts the generic forecasting formulation introduced in @sec-sec-generic-arch. The architecture comprises two encoders, $\textcolor[HTML]{107591}{f}(\textcolor[HTML]{A6662D}{\mathbf{x}};\textcolor[HTML]{7035B7}{\theta})$ and $\textcolor[HTML]{107591}{h}(\textcolor[HTML]{A6662D}{\mathbf{c}};\textcolor[HTML]{7035B7}{\theta})$, which process historical observations and future covariates, respectively. Both encoders may be instantiated using different neural network architectures, allowing the framework to accommodate a wide range of forecasting backbones.
+
+![The proposed {{< acr FPSe2Q first_use=false >}} forecast architecture for multi-horizon forecasting](../figures/chapter-6/FPQ_arch_v2.svg){#fig-fpqn-arch width="55%"}
+
+The two encoders are followed by multi-head attention and the {{< acr FPN first_use=false >}} and {{< acr QVN first_use=false >}} layers.
+
+Multi-head attention is applied in two stages. First, future covariate representations act as queries, while historical representations provide keys and values, allowing information from past observations to inform future forecasts. Second, the quantile embedding acts as a query over the combined forecasting representation, enabling the decoder to condition predictions on the target quantile level. This mechanism allows interactions between temporal context and quantile-specific information prior to quantile estimation.
+
+Following {{< acr IQN first_use=false >}} [@dabney18a], quantile fractions $\textcolor[HTML]{7035B7}{\tau}$ are projected into a cosine basis representation $\textcolor[HTML]{107591}{\mathrm{CosineEmb}}$ such that;
+
+$$
+\textcolor[HTML]{107591}{\Phi}(\textcolor[HTML]{7035B7}{\tau})= \left(\sum_{i=0}^{N-1} \cos (\pi \textcolor[HTML]{7035B7}{\tau} i) \textcolor[HTML]{7035B7}{w_{ij}} + \textcolor[HTML]{7035B7}{b_j} \right)
+$$ {#eq-ch5-33}
+
+The resulting embedding provides a nonlinear encoding of probability levels and allows interactions between quantile location and forecasting context to be learned within the decoder. Prior work has shown such embeddings to be more effective than direct linear parameterisations of the quantile level [@dabney18a].
+
+### Improved Fully Parameterised Quantile Regression based on MLPF (MLPQF) {#sec-sec-mlpfpqr-paper2}
+
+
+
+Although {{< acr FPSe2Q first_use=false >}} demonstrates the effectiveness of the proposed {{< acr FPQR first_use=false >}} framework, experimental analysis revealed that a substantial proportion of the computational cost originates from the sequence modelling and attention components rather than the quantile-learning mechanism itself. This observation motivates the development of {{< acr MLPQF first_use=false >}} [@Faustine2024], a more efficient architecture capable of retaining forecasting performance while reducing computational complexity.
+
+To address this limitation, this chapter introduces {{< acr MLPQF first_use=false >}}, an improved implementation of {{< acr FPQR first_use=false >}} built exclusively upon the lightweight {{< acr MLPF first_use=false >}} architecture presented in @sec-sec-scalbel-mlp-arch. Rather than combining multiple encoder types and attention mechanisms, {{< acr MLPQF first_use=false >}} adopts a unified {{< acr MLP first_use=false >}}-based design that preserves the adaptive quantile-learning capabilities of {{< acr FPQR first_use=false >}} while substantially reducing model complexity.
+
+Accordingly, {{< acr MLPQF first_use=false >}} represents an alternative architectural instantiation of {{< acr FPQR first_use=false >}} rather than a competing forecasting framework. Both approaches share the same probabilistic formulation and learning objectives, differing only in the forecasting backbone used to generate the latent representation.
+
+![The overall hierarchical architecture of MLPQF comprises two encoders, denoted as $\textcolor[HTML]{107591}{g}$ and $\textcolor[HTML]{107591}{h}$. Each encoder consists of a flattening layer and lightweight MLP blocks.](../figures/chapter-6/MLPFQ_final.svg){#fig-mlpfpqr width="85%"}
+
+In contrast to {{< acr FPSe2Q first_use=false >}}, the {{< acr MLPQF first_use=false >}} is a lightweight architecture implemented solely using {{< acr MLP first_use=false >}}, with the capability to capture the sequence order of the time-series signal, which is vital in time-series forecasting [@Jianlin2021; @Haixu2021]. The cost savings are greater than simply replacing one encoder with another due to the quantile head’s location in the computational graph. The {{< acr QVN first_use=false >}} is evaluated once per quantile slot at each forecast step, resulting in a cost that scales with $N \times H$. Each per-slot head operation is performed $N$ times. Replacing multi-head attention with a direct feature merge removes a quadratic computational term from the network’s most frequently executed component, not just the encoder. This also explains why the embedding in @eq-rope-embedding has a significant impact, as it is also computed $N \times H$ times per forecast.
+
+The two encoders of the {{< acr MLPQF first_use=false >}} comprised of a flatten layer, a set of {{< acr MLP first_use=false >}} block, $\textcolor[HTML]{107591}{\mathrm{Batchnorm}}$, and non-linear activation function as illustrated in @fig-mlpfpqr. Additionally, instead of utilizing the multi-head attention technique like {{< acr FPSe2Q first_use=false >}}, {{< acr MLPQF first_use=false >}} simply merges the two feature representations to create a cohesive feature representation $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{fh})$. Surprisingly, this uncomplicated method outperformed the application of multi-head attention, as detailed in @sec-sec-scalbel-mlp-arch.
+
+Finally, unlike {{< acr FPSe2Q first_use=false >}},{{< acr MLPQF first_use=false >}} employs a lightweight $\mathrm{TauEmb}$ module to compute $\Phi(\hat{\tau}_{\theta})$, eliminating the need for additional embedding-specific hyperparameters. Rather than a fixed cosine basis, {{< acr MLPQF first_use=false >}} embeds each learned fraction with a rotary positional embedding ({{< acr RoPE first_use=false >}}) [@su2024roformer], treating the fraction’s position along the proposed grid as a sequence index. For embedding width $d$ and base $b=10^4$, the per-index frequencies are $\textcolor[HTML]{8D5DC5}{\omega_j} = b^{-2j/d}$ for $j=0,\dots,d/2-1$, and the embedding of the slot at index $n$ is obtained by rotating the slot’s feature representation by the resulting phase:
+
+$$
+\textcolor[HTML]{107591}{\Phi}(\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}}) = \textcolor[HTML]{A6662D}{x_n}\cos(n\,\textcolor[HTML]{8D5DC5}{\omega}) + \textcolor[HTML]{107591}{\mathrm{rotate\_half}}(\textcolor[HTML]{A6662D}{x_n})\sin(n\,\textcolor[HTML]{8D5DC5}{\omega}),
+$$ {#eq-rope-embedding}
+
+the standard {{< acr RoPE first_use=false >}} rotation. This is a positional rather than a value embedding: instead of encoding the numeric fraction $\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta t}^{n}}$ directly through a cosine basis as @sec-sec-fpqseq-paper1 does, it encodes the slot’s rank along the learned grid and rotates a shared representation by a rank-dependent phase. It requires no additional parameters beyond the fixed frequencies $\textcolor[HTML]{8D5DC5}{\omega_j}$, which is what distinguishes {{< acr MLPQF first_use=false >}} from {{< acr FPSe2Q first_use=false >}}.
+
+## Performance Evaluation Methodology {#sec-chapter5-experiment-fpqr}
+
+The preceding sections introduced the proposed {{< acr FPQR first_use=false >}} framework, its architectural implementations, and the associated optimisation strategy. This section describes the experimental methodology used to evaluate the framework. Specifically, it outlines the datasets, performance metrics, evaluation protocols, and experiments designed to assess forecasting accuracy, probabilistic calibration, operational robustness, computational efficiency, and architectural generalisability. Together, these evaluations provide a comprehensive assessment of the proposed approach’s effectiveness across multiple forecasting scenarios.
+
+### Datasets and Performance Metrics {#sec-sub-sec-5-dataset}
+
+The experiments presented in this chapter use the {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}} datasets. Detailed descriptions of these datasets are available in @sec-sub-experiment-generic-arch. Input features in @sec-sec-fpqr-exp3 and @sec-sec-fpqr-exp4 follow the rank-fusion feature-selection procedure of @sec-chap3-meter-analysis. They include the top-ranked exogenous candidate ({{< acr Ghi first_use=false >}}, since it dominates {{< acr Temp first_use=false >}} on both datasets), the top two calendar candidates that capture complementary cycles, and the top two autoregressive candidates at lags derived from each dataset’s {{< acr ACF first_use=false >}}/{{< acr PACF first_use=false >}}-characterised seasonal structure. This structure also sets the 48-sample daily input window. Longer seasonal dependencies are captured through these lag features rather than by increasing the input window. All retained features are standardised before being passed to the forecasting models.
+
+Point forecasting performance is evaluated using {{< acr NRMSE first_use=false >}} throughout. Probabilistic performance metrics vary according to the objectives of each experiment. Experiments 1 and 2 report {{< acr CRPS first_use=false >}} and {{< acr PICP first_use=false >}}, whereas @sec-sec-fpqr-exp3 and @sec-sec-fpqr-exp4 additionally report {{< acr WS first_use=false >}} and {{< acr CWE first_use=false >}} at the nominal coverage level $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$. Collectively, these metrics evaluate forecasting accuracy, probabilistic calibration, sharpness, and interval quality.
+
+The primary comparative assessment in this chapter is based on {{< acr CRPS first_use=false >}} and {{< acr WS first_use=false >}}, complemented by statistical significance testing using the {{< acr DM first_use=false >}} test [@diebold1995comparing] and the {{< acr MCS first_use=false >}} procedure. Furthermore, unconditional coverage is evaluated using the {{< acr KPT first_use=false >}}, providing a direct assessment of calibration at the nominal coverage level.
+
+### Experiment description {#sec-sub-chap-5-experiment-desc}
+
+The experimental programme is designed to evaluate the proposed {{< acr FPQR first_use=false >}} framework from four complementary perspectives. First, the forecasting accuracy of {{< acr FPQR first_use=false >}} is assessed relative to established probabilistic forecasting approaches. Second, the robustness of the framework under realistic operating conditions is evaluated through a real-time forecasting study using forecasted weather inputs. Third, the proposed {{< acr MLPQF first_use=false >}} architecture is examined in isolation from the forecasting backbone to quantify the contribution of the quantile-learning mechanism. Finally, the generalisability of alternative quantile-head designs across different forecasting backbones is investigated.
+
+Collectively, these experiments evaluate the predictive performance, operational robustness, computational efficiency, and architectural portability of the proposed framework. In addition, a series of ablation studies is conducted to quantify the influence of key architectural and optimisation design choices.
+
+#### Experiment 1: Probabilistic Forecasting Benchmark {#sec-sec-fpqr-exp1}
+
+The first experiment evaluates the forecasting performance of {{< acr FPQR first_use=false >}} relative to established probabilistic forecasting methods. Three {{< acr FPQR first_use=false >}} implementations are considered, each employing a different forecasting backbone: {{< acr MLP first_use=false >}} ({{< acr FPSe2Q first_use=false >}}-MLP), {{< acr GRU first_use=false >}} ({{< acr FPSe2Q first_use=false >}}-GRU), and the {{< acr FPSe2Q first_use=false >}}-UNET architecture proposed in [@FaustineUnet]. These models are benchmarked against the multivariate Gaussian {{< acr GRU first_use=false >}} model ({{< acr GRU first_use=false >}}-Gauss) [@SALINAS20201181] and a {{< acr SSM >}} based on a {{< acr HMM >}} [@Kitagawa1994; @Durbin2012].
+
+#### Experiment 2: Real-Time Forecasting Evaluation {#sec-sec-fpqr-exp2}
+
+The second experiment evaluates the robustness of the proposed framework under operational forecasting conditions. The best-performing model from @sec-sec-fpqr-exp1 is deployed in a real-time forecasting simulation to assess the impact of weather forecast uncertainty on net-load prediction performance. Two forecasting scenarios are considered. In the first scenario, forecasted solar irradiation values are supplied as inputs, representing operational deployment conditions.
+
+In the second scenario, forecasted irradiation values are replaced with measured observations, providing a reference against which the impact of weather forecast error can be quantified. Historical net-load data together with forecasted and observed solar irradiation measurements are obtained through the Solcast API^[<https://docs.solcast.com.au/>].
+
+#### Experiment 3: MLPQF Architectural Evaluation {#sec-sec-fpqr-exp3}
+
+
+
+The third experiment evaluates the proposed {{< acr MLPQF first_use=false >}} architecture while isolating the contribution of the quantile-learning mechanism from that of the forecasting backbone. Specifically, {{< acr MLPQF first_use=false >}} is compared against its predecessor, {{< acr FPSe2Q first_use=false >}}-{{< acr MLP first_use=false >}}, with both models implemented on the same {{< acr MLPF first_use=false >}} backbone. Consequently, any differences in forecasting performance can be attributed solely to the design of the fraction-proposal and quantile-value networks.
+
+This experiment does not reconsider the competitiveness of the underlying forecasting backbone. A comprehensive comparison of {{< acr MLPF first_use=false >}} against conventional machine learning and state-of-the-art deep learning models, including {{< acr CAT first_use=false >}} [@dorogush2018catboost], {{< acr NBEATS first_use=false >}} [@oreshkin2019n], {{< acr NHITS first_use=false >}} [@challu2022n], and {{< acr LSTM first_use=false >}}, is presented in @sec-chap-four. The objective here is instead to quantify the impact of the architectural refinements introduced in {{< acr MLPQF first_use=false >}} while controlling for forecasting backbone capacity.
+
+Having established the contribution of the proposed architectural modifications, the same {{< acr MLPF first_use=false >}}-backbone setting is subsequently used to compare {{< acr MLPQF first_use=false >}} against three alternative probabilistic forecasting heads: fixed-grid {{< acr QR first_use=false >}}, the {{< acr BNN first_use=false >}} framework introduced in @sec-sec-bnn-chapter2, and the parametric Laplace head described in @sec-sec-parametreic-dnn-chapter2. This comparison positions the proposed quantile-learning mechanism relative to established non-{{< acr FPQR first_use=false >}} approaches and establishes the head-performance ranking examined further in the backbone generalisation study of @sec-sec-fpqr-exp4.
+
+Finally, an ablation study is conducted to isolate the contribution of adaptive quantile-fraction learning itself. The proposed {{< acr MLPQF first_use=false >}} model is compared against an otherwise identical variant in which the fraction-proposal network is removed and the quantile fractions are fixed *a priori*. By holding all remaining architectural and optimisation settings constant, this comparison directly evaluates whether adaptively learned quantile locations provide a measurable advantage over a conventional fixed quantile grid. The fractions learned by {{< acr MLPQF first_use=false >}} are further inspected to characterise their variation across lead times and forecast days.
+
+#### Experiment 4: Backbone Generalisation Study {#sec-sec-fpqr-exp4}
+
+
+
+The fourth experiment evaluates the architectural portability of alternative quantile-head designs across forecasting backbones. To this end, the {{< acr MLPF first_use=false >}}-backbone comparison introduced in @sec-sec-fpqr-exp3, comprising {{< acr FPQR first_use=false >}}, fixed-grid quantile regression ({{< acr QR first_use=false >}}), the {{< acr BNN first_use=false >}} of @sec-sec-bnn-chapter2, and the parametric Laplace head of @sec-sec-parametreic-dnn-chapter2, is repeated unchanged on the {{< acr NHITS first_use=false >}} backbone. By holding all hyperparameters unrelated to the backbone constant, any differences between the two experiments can be attributed solely to the forecasting architecture.
+
+The resulting analysis assesses whether the relative ranking of competing probabilistic forecasting heads remains stable across backbone architectures, thereby providing evidence for or against the backbone-independence of the proposed quantile-learning approach.
+
+### Experimental Protocol {#sec-sec-fpqr-exp-protocol}
+
+The evaluation protocol is aligned with the objective of each experiment. For the benchmarking study presented in @sec-sec-fpqr-exp1, forecasting performance is assessed on the {{< acr MLVS-PT first_use=false >}} dataset spanning March 2019 to September 2020 using an expanding-window backtesting procedure. The evaluation begins with six months of historical observations for training and employs a fixed two-month testing window throughout the study.
+
+In contrast, @sec-sec-fpqr-exp2 evaluates the proposed framework under operational forecasting conditions. Rather than relying on retrospective backtesting, the best-performing model identified in @sec-sec-fpqr-exp1 is deployed in a real-time forecasting environment. The model is trained using data collected between March 2019 and August 2020, with September 2020 reserved for validation, and is subsequently evaluated between 15 August and 30 November 2021 using sequential forecast updates.
+
+The architectural evaluations presented in @sec-sec-fpqr-exp3 and @sec-sec-fpqr-exp4 require statistically robust performance estimates across multiple datasets and forecasting periods. Accordingly, both experiments employ ten-fold expanding-window backtesting on the {{< acr MLVS-PT first_use=false >}} dataset (March 2019 to May 2022) and the {{< acr SPS-UK first_use=false >}} dataset (2018-2020). Each fold comprises a minimum training period of twelve months, a forecasting window of four months, and a rolling increment of two months. The final two months of each training window are reserved for validation. To ensure that performance differences are attributable to architectural design rather than model capacity, the number of trainable parameters is standardised across all models evaluated in @sec-sec-fpqr-exp3 and @sec-sec-fpqr-exp4.
+
+@sec-sec-fpqr-exp4 employs the implementation available in the `twiga` library^[<https://sambaiga.github.io/twiga-docs/>]. Relative to the original formulation presented in @sec-sec-fpqr-loss, this implementation replaces the Huber quantile loss with the smooth pinball loss, adopts an unsquared margin-free non-crossing hinge penalty, and omits the direct point-forecast supervision term. These modifications simplify optimisation while preserving the underlying {{< acr FPQR first_use=false >}} framework and its associated quantile-learning paradigm.
+
+## Results and discussion {#sec-sec-fpqr-results}
+
+This section presents the results of the experimental evaluation described in @sec-chapter5-experiment-fpqr. The findings are organised according to the four experimental objectives: benchmarking against established probabilistic forecasting methods, assessing robustness under operational forecasting conditions, evaluating the proposed {{< acr MLPQF first_use=false >}} architecture, and examining the generalisability of quantile-head designs across forecasting backbones. For each experiment, both deterministic and probabilistic forecasting performance are analysed to assess the effectiveness of the proposed {{< acr FPQR first_use=false >}} framework.
+
+### Experiment 1: FPSe2Q benchmark {#sec-sub-chap-5-experiment-1}
+
+The results of experiment one are summarized in @tbl-results-fpqr, where each score is the average of the performances of the seven train-test splits. The performance of the {{< acr FPSe2Q first_use=false >}} approach is notable, as it demonstrates improvements in the {{< acr CRPS first_use=false >}} with a skill score ranging between 25-45% compared to the two probabilistic baselines. Specifically, the {{< acr FPSe2Q first_use=false >}}-MLP achieves the lowest {{< acr CRPS first_use=false >}} of $2.23$ kW, indicating its capability to learn the conditional distribution that aligns with the target distribution.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| $\mathrm{{Model}}$ | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} (kW) | {{< acr PICP first_use=false >}} |  |
+|:--|:-:|:-:|:-:|:-:|
+|  | Cov |  |  |  |
+| SSM | 0.11 $\pm$ 0.01 | 4.09 $\pm$ 0.41 | 0.83 $\pm$ 0.05 |  |
+| GRU-Gauss | 0.08 $\pm$ 0.01 | 2.97 $\pm$ 0.16 | 0.70 $\pm$ 0.04 |  |
+|  | 0.92 {{< acr FPSe2Q first_use=false >}}-MLP | **0.07 $\pm$ 0.01** | **2.23 $\pm$ 0.10** | **0.91 $\pm$ 0.01** |
+|  | 0.92 $\pm$ 0.01 |  |  |  |
+| {{< acr FPSe2Q first_use=false >}}-GRU | 0.08 $\pm$ 0.01 | 2.30 $\pm$ 0.15 | 0.87 $\pm$ 0.03 |  |
+|  | 0.92 $\pm$ 0.01 |  |  |  |
+| {{< acr FPSe2Q first_use=false >}}-UNET | 0.08 $\pm$ 0.01 | 2.25 $\pm$ 0.16 | 0.88 $\pm$ 0.03 |  |
+|  | 0.93 $\pm$ 0.01 |  |  |  |
+
+: Experiment 1 results {#tbl-results-fpqr tbl-colwidths="[14, 17, 23, 23, 23]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+Furthermore, the {{< acr FPSe2Q first_use=false >}} method provides prediction intervals that encompass the majority of the observations, as evidenced by an 87-91% {{< acr PICP first_use=false >}} with narrow intervals width (0.23-0.25). Since the empirical coverage is close to the nominal 90% level while the intervals remain narrow, {{< acr FPSe2Q first_use=false >}} appears both calibrated and sharp.
+
+In addition, when compared to the two baselines, the {{< acr FPSe2Q first_use=false >}} demonstrates the best performance in terms of point forecast, with a {{< acr NRMSE first_use=false >}} ranging between 0.07 and 0.08. This confirms that the {{< acr FPSe2Q first_use=false >}} method effectively learns to estimate good and well-calibrated predictive uncertainty, providing a desirable trade-off between forecasting accuracies and predictive uncertainty performance. The findings indicate that the {{< acr FPSe2Q first_use=false >}} approach provides accurate forecasts and robust uncertainty estimates, making it a promising method for time series forecasting applications.
+
+To further understand the obtained results, @fig-results-uncerta illustrates the net-load forecasts obtained by each model for a particular sequence of 48 hours and the respective uncertainty intervals.
+
+::: {#fig-results-uncerta layout="[[45,45],[45]]"}
+![SSM](../figures/chapter-6/LinearHMM_confidence-1.svg){#fig-ssm-confidence}
+
+![GRU-Gauss](../figures/chapter-6/GRUGauss_confidence-1-1.svg){#fig-gauss-confidence}
+
+![{{< acr FPSe2Q first_use=false >}}-GRU](../figures/chapter-6/GRUEncoder_confidence-1.svg){#fig-unet-confidence-2}
+
+Illustration of the net-load forecast obtained by the different models for 48 hours.
+:::
+
+This sequence was selected because it illustrates a day with no clouds (first 24 hours), and a day with clouds (second 24 hours), which considerably affect the net-profiles.
+
+As it can be easily observed, the {{< acr DNN first_use=false >}} based models can learn the two different patterns. In contrast, the SSM which is not able to correctly predict the pattern in the second 24 hours. This highlights the superior ability of {{< acr DNN first_use=false >}}s in finding non-linearities on the data. Furthermore, it is also possible to see that, although the {{< acr FPSe2Q first_use=false >}}-GRU and the GRU-Gaus have very similar forecasting performances (0.05 in terms of {{< acr NRMSE first_use=false >}}, the {{< acr FPSe2Q first_use=false >}}-GRU shows a much lower value in the {{< acr CRPS first_use=false >}} metric. Ultimately, this shows that the {{< acr FPSe2Q first_use=false >}}-GRU provides a better trade-off between performance and uncertainty estimation.
+
+### Experiment 2: Impact of forecasted weather variables {#sec-sub-chap-5-experiment-2}
+
+The obtained results for experiment two are summarized in @tbl-real-time, where each score represents the average of all the 24-hours forecasting intervals between 2021-08-17 17:30 to 2021-11-30 09:30.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Radiation | PERIOD | {{< acr NRMSE first_use=false >}} | CRPS (kW) | {{< acr PICP first_use=false >}} |
+|:--|:-:|:-:|:-:|:-:|
+| Forecasted | Aug-Sept | 0.09 $\pm$ 0.03 | 3.61 $\pm$ 1.45 | 0.80 $\pm$ 0.15 |
+| Forecasted | Oct-Nov | 0.09 $\pm$ 0.03 | 3.53 $\pm$ 1.33 | 0.77 $\pm$ 0.16 |
+| Historical | Aug-Sept | 0.08 $\pm$ 0.03 | 3.53 $\pm$ 1.34 | 0.81 $\pm$ 0.13 |
+| Historical | Oct-Nov | 0.09 $\pm$ 0.03 | 3.53 $\pm$ 1.27 | 0.78 $\pm$ 0.14 |
+
+: Experiment 2 results. {#tbl-real-time tbl-colwidths="[20, 16, 22, 22, 22]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+The real-time results are very close to those obtained with only historical data, suggesting that real-time implementation is feasible. Still, we observe a 10% improvement in forecasting accuracies and predictive uncertainty metrics when historical radiation is used.
+
+::: {#fig-real-time layout="[[36,35],[35,35],[35,35]]"}
+![D1: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_ghi_8.svg){#fig-ghi-good-day}
+
+![D2: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_ghi_9.svg){#fig-ghi-bad-day}
+
+![D1: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_forecast_8-1.svg){#fig-forecast-day1}
+
+![D2: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_forecasted_9-1.svg){#fig-forecat-day2}
+
+![D1: Net-load forecast with historical Gh](../figures/chapter-6/real_time_MLPEncoder_best_day_historical_8-1-1.svg){#fig-historical-day-1}
+
+![D2: Net-load forecast with historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_historical_9-1.svg){#fig-historical-day-2}
+
+Real-time experiment results obtained for one day with almost perfect radiation forecast (D1) and another day with poor radiation forecasts (D2).
+:::
+
+To further understand the effects of the solar radiation predictions in the net-load forecasts and how these effects are reflected in the uncertainty estimates, @fig-real-time depicts the results for two days with very different performances. As it can be observed, the performance of the real-time forecasts on the second day (@fig-forecat-day2) are inferior (0.2 NRMSE), which is very likely to have happened due to the considerable deviation between the forecasted and the actual solar irradiation (@fig-ghi-bad-day).
+
+### Experiment 3: MLPQF Benchmark {#sec-sec-mlpfq-exp-setup}
+
+This section reports both components of @sec-sec-fpqr-exp3. The first compares {{< acr MLPQF first_use=false >}} against its predecessor, FPQR-MLP, using the original implementation and evaluation protocol. The second compares {{< acr MLPQF first_use=false >}} against three alternative probabilistic forecasting heads ({{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting) on a common {{< acr MLPF first_use=false >}} backbone. Since the latter study uses the `twiga` reimplementation of {{< acr MLPQF first_use=false >}}, the two comparisons should be interpreted within their respective experimental settings.
+
+#### Comparison with FPQR-MLP
+
+@fig-mlpfq-benchmark compares {{< acr MLPQF first_use=false >}} with {{< acr FPQR first_use=false >}}-{{< acr MLP first_use=false >}} on {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}}. Both models achieve essentially identical point-forecasting accuracy, with {{< acr NRMSE first_use=false >}} differing by less than 0.002 on either dataset. {{< acr MLPQF first_use=false >}} also attains higher stratified {{< acr CWE first_use=false >}} on both datasets, indicating more consistent calibration across forecast horizons. These results suggest that the architectural simplifications introduced in {{< acr MLPQF first_use=false >}} preserve the forecasting capability of {{< acr FPQR first_use=false >}}-{{< acr MLP first_use=false >}} while providing modest improvements in calibration quality.
+
+![Comparison of {{< acr MLPQF first_use=false >}} and {{< acr FPQR first_use=false >}}-{{< acr MLP first_use=false >}} on {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}}. Left: {{< acr NRMSE first_use=false >}}. Right: stratified {{< acr CWE first_use=false >}}. The two architectures achieve comparable forecasting accuracy, while {{< acr MLPQF first_use=false >}} provides more consistent calibration.](../figures/chapter-5/ch5_fpqmlp_mlpqf_forecast.svg){#fig-mlpfq-benchmark width="85%"}
+
+The principal benefit of {{< acr MLPQF first_use=false >}} is computational efficiency. As shown in @fig-experiment-four-complexity, inference time is reduced by approximately an order of magnitude on both datasets while maintaining comparable forecasting performance. This reduction is consistent with the replacement of {{< acr FPQR first_use=false >}}-{{< acr MLP first_use=false >}}’s attention-based encoders by the simpler {{< acr MLP first_use=false >}}-only backbone and improves the practicality of the framework for large-scale or operational deployment.
+
+![Inference time of {{< acr MLPQF first_use=false >}} and FPQR-MLP on the evaluation datasets. {{< acr MLPQF first_use=false >}} reduces forecasting time by approximately 90% while maintaining comparable predictive performance.](../figures/chapter-5/ch5_fpqmlp_mlpqf_compute.svg){#fig-experiment-four-complexity width="55%"}
+
+These results demonstrate that the architectural simplifications introduced in {{< acr MLPQF first_use=false >}} substantially reduce computational cost without degrading forecasting performance.
+
+#### Benchmark Against Alternative Probabilistic Heads
+
+The previous comparison establishes the competitiveness of {{< acr MLPQF first_use=false >}} relative to its predecessor. @tbl-mlpqf-probabilistic-heads extends the analysis by comparing {{< acr MLPQF first_use=false >}} against three alternative probabilistic forecasting heads, {{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting, using a common {{< acr MLPF first_use=false >}} backbone.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Model | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} (strat.) | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPQF first_use=false >}} | 0.094 $\pm$ 0.008 | 3.00 $\pm$ 0.41 | **40.11 $\pm$ 9.89** | **0.847 $\pm$ 0.025** | 0.984 $\pm$ 0.013 | 0.426 $\pm$ 0.081 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr QR first_use=false >}} | 0.093 $\pm$ 0.005 | 2.71 $\pm$ 0.36 | 82.12 $\pm$ 41.55 | 0.674 $\pm$ 0.078 | 0.910 $\pm$ 0.045 | 0.250 $\pm$ 0.050 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr BNN first_use=false >}} | 0.092 $\pm$ 0.011 | 2.84 $\pm$ 0.60 | 86.49 $\pm$ 58.08 | 0.621 $\pm$ 0.090 | 0.894 $\pm$ 0.062 | 0.240 $\pm$ 0.058 |
+| {{< acr MLVS-PT first_use=false >}} | Laplace | 0.092 $\pm$ 0.005 | 3.03 $\pm$ 0.50 | 254.28 $\pm$ 97.82 | 0.298 $\pm$ 0.060 | 0.600 $\pm$ 0.078 | 0.111 $\pm$ 0.023 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPQF first_use=false >}} | 0.140 $\pm$ 0.040 | 0.30 $\pm$ 0.03 | **4.23 $\pm$ 0.50** | **0.829 $\pm$ 0.030** | 0.989 $\pm$ 0.005 | 0.457 $\pm$ 0.050 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr QR first_use=false >}} | 0.135 $\pm$ 0.045 | 0.26 $\pm$ 0.03 | 6.40 $\pm$ 3.31 | 0.753 $\pm$ 0.041 | 0.948 $\pm$ 0.026 | 0.257 $\pm$ 0.031 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr BNN first_use=false >}} | 0.136 $\pm$ 0.043 | 0.27 $\pm$ 0.04 | 9.09 $\pm$ 5.97 | 0.721 $\pm$ 0.093 | 0.914 $\pm$ 0.058 | 0.224 $\pm$ 0.026 |
+| {{< acr SPS-UK first_use=false >}} | Laplace | 0.130 $\pm$ 0.040 | 0.24 $\pm$ 0.04 | 11.47 $\pm$ 3.30 | 0.361 $\pm$ 0.040 | 0.752 $\pm$ 0.050 | 0.102 $\pm$ 0.019 |
+
+: Comparison of {{< acr MLPQF first_use=false >}} and three probabilistic forecasting heads on a common {{< acr MLPF first_use=false >}} backbone. Values are reported as mean $\pm$ standard deviation across evaluation folds. Lower {{< acr NRMSE first_use=false >}}, {{< acr CRPS first_use=false >}}, and {{< acr WS first_use=false >}} are better; higher stratified {{< acr CWE first_use=false >}} indicates more consistent calibration. {{< acr PICP first_use=false >}} and {{< acr NMPI first_use=false >}} serve as calibration and sharpness diagnostics. {#tbl-mlpqf-probabilistic-heads tbl-colwidths="[7, 7, 13, 11, 16, 18, 13, 13]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+Across both datasets, {{< acr MLPQF first_use=false >}} achieves the lowest {{< acr WS first_use=false >}} and the highest stratified {{< acr CWE first_use=false >}}, indicating the strongest overall balance between calibration and sharpness. This advantage is statistically significant: the {{< acr MCS first_use=false >}} at the 5% significance level retains only {{< acr MLPQF first_use=false >}} on both {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}}. While all four methods achieve similar {{< acr NRMSE first_use=false >}} and {{< acr CRPS first_use=false >}}, {{< acr MLPQF first_use=false >}} consistently produces higher-quality prediction intervals.
+
+The pairwise significance structure is shown in @fig-ch5-benchmark-significance. Every comparison involving {{< acr MLPQF first_use=false >}} is significant on both datasets, whereas {{< acr BNN first_use=false >}} and {{< acr QR first_use=false >}} are statistically indistinguishable. These results reinforce the superiority of {{< acr MLPQF first_use=false >}} under the principal scoring rule adopted in this chapter.
+
+::: {#fig-ch5-benchmark-significance layout="[[47,47]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-5/ch5_benchmark_significance_matrix_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-5/ch5_benchmark_significance_matrix_uk.svg)
+
+Pairwise {{< acr DM first_use=false >}} significance tests on {{< acr WS first_use=false >}} for the four forecasting heads. Cells show Benjamini-Hochberg-adjusted $p$-values, with darker colours indicating stronger evidence of a statistically significant difference.
+:::
+
+Despite its superior interval quality, {{< acr MLPQF first_use=false >}} does not achieve nominal coverage. The {{< acr KPT first_use=false >}} rejects all forecasting heads on both datasets, with empirical coverage consistently exceeding the nominal 90% level. This systematic over-coverage explains why stratified {{< acr CWE first_use=false >}} remains substantially below its theoretical maximum despite the strong {{< acr WS first_use=false >}} performance. More importantly, it indicates that all four probabilistic forecasting approaches generate conservative prediction intervals and therefore motivates the conformal calibration framework developed in @sec-chap-conformal.
+
+@fig-ch5-benchmark-primary-metrics summarises the primary evaluation metrics. The four forecasting heads are closely matched with respect to point-forecasting accuracy, but become increasingly separated when interval-quality metrics are considered. In particular, {{< acr WS first_use=false >}} and stratified {{< acr CWE first_use=false >}} clearly distinguish {{< acr MLPQF first_use=false >}} from the alternative probabilistic forecasting heads, highlighting that improvements arise primarily from superior uncertainty quantification rather than from improved point-forecast accuracy.
+
+![Comparison of the four probabilistic forecasting heads across the principal evaluation metrics. Median values are reported across folds with one standard deviation. {{< acr MLPQF first_use=false >}} achieves the strongest interval-quality performance while remaining competitive on point-forecast accuracy.](../figures/chapter-5/ch5_benchmark_primary_metrics.svg){#fig-ch5-benchmark-primary-metrics width="100%"}
+
+#### Fixed-Grid Ablation {#sec-sec-mlpqf-grid-control}
+
+@tbl-mlpqf-grid-control reports the ablation described in @sec-sec-fpqr-exp3, in which the {{< acr FPN first_use=false >}} of {{< acr MLPQF first_use=false >}} is replaced by a fixed uniform grid of $N=9$ quantile fractions. The backbone, number of quantiles, and training budget are identical, so the quantile grid is the only difference between the two models.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Grid | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} (strat.) | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} | $p$ |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | Learned | 0.089 $\pm$ 0.007 | 2.86 $\pm$ 0.39 | **46.32 $\pm$ 22.43** | **0.806 $\pm$ 0.055** | 0.969 $\pm$ 0.024 | 0.353 $\pm$ 0.068 | 0.002 |
+| {{< acr MLVS-PT first_use=false >}} | Fixed | 0.093 $\pm$ 0.009 | 2.87 $\pm$ 0.48 | 59.27 $\pm$ 35.09 | 0.770 $\pm$ 0.071 | 0.950 $\pm$ 0.037 | 0.310 $\pm$ 0.061 |  |
+| {{< acr SPS-UK first_use=false >}} | Learned | 0.134 $\pm$ 0.043 | 0.28 $\pm$ 0.03 | 4.48 $\pm$ 1.45 | **0.835 $\pm$ 0.051** | 0.981 $\pm$ 0.015 | 0.370 $\pm$ 0.050 | 0.38 |
+| {{< acr SPS-UK first_use=false >}} | Fixed | 0.132 $\pm$ 0.042 | 0.27 $\pm$ 0.03 | **4.19 $\pm$ 1.79** | 0.830 $\pm$ 0.043 | 0.979 $\pm$ 0.015 | 0.331 $\pm$ 0.034 |  |
+
+: Learned versus fixed quantile grids on a common {{< acr MLPF first_use=false >}} backbone with $N=9$. Values are mean $\pm$ standard deviation across ten folds. The last column gives the Benjamini-Hochberg-adjusted $p$-value of the {{< acr DM first_use=false >}} test on {{< acr WS first_use=false >}}. {#tbl-mlpqf-grid-control tbl-colwidths="[7, 7, 13, 11, 17, 17, 13, 13, 5]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+On {{< acr MLVS-PT first_use=false >}}, the learned grid reduces the mean {{< acr WS first_use=false >}} by 22%, and the difference is statistically significant. Point accuracy and {{< acr CRPS first_use=false >}} are comparable, so the gain arises from interval quality rather than from the point forecast. On {{< acr SPS-UK first_use=false >}}, the fixed grid attains a marginally lower {{< acr WS first_use=false >}}, but the difference is not significant. Adaptive quantile placement therefore improves interval quality on one dataset and carries no measurable penalty on the other. The {{< acr KPT first_use=false >}} rejects nominal coverage for both variants on both datasets, consistent with the over-coverage reported above.
+
+#### Learned Quantile Fractions {#sec-sec-fpqr-intermediate}
+
+To examine how the learned fractions behave, {{< acr MLPQF first_use=false >}} with $N=9$ is trained once on each dataset, and the fractions $\textcolor[HTML]{7035B7}{\hat{\tau}_{\theta}}$ produced by the {{< acr FPN first_use=false >}} are recorded for every test forecast, comprising 92 days on {{< acr MLVS-PT first_use=false >}} and 152 days on {{< acr SPS-UK first_use=false >}}. As shown in @fig-fpqr-pipeline, the {{< acr QVN first_use=false >}} evaluates the quantile function at each learned fraction, and prediction intervals are obtained by sorting the resulting quantiles and interpolating at the required probability levels.
+
+The learned fractions depart from their uniform initialisation. On {{< acr MLVS-PT first_use=false >}}, their mean values range from 0.066 to 0.946, against 0.056 to 0.944 for the uniform grid, and the mean range of each fraction across the day increases from 0.018 at initialisation to 0.109 after training. {{< acr SPS-UK first_use=false >}} behaves similarly, with mean values from 0.053 to 0.936 and a range of 0.101. @fig-fpqr-intermediate compares the variation of each fraction across lead times with its variation across forecast days. The ratio exceeds one for every fraction, averaging 2.6 on {{< acr MLVS-PT first_use=false >}} and 1.5 on {{< acr SPS-UK first_use=false >}}. The model therefore learns primarily a lead-time-dependent placement of the fractions, with a smaller day-to-day component that is more pronounced on {{< acr SPS-UK first_use=false >}}.
+
+@fig-fpqr-intermediate examines whether the day-to-day component reflects weather conditions. On {{< acr SPS-UK first_use=false >}}, the correlation between the midday fractions and the daily mean irradiance is 0.84, but both quantities follow the seasonal trend of the January to June test period. After removing this trend, the correlation falls to 0.34, and on {{< acr MLVS-PT first_use=false >}} it falls from 0.22 to 0.14. Evidence of weather-driven adaptation is therefore weak. A likely contributing factor is the entropy regulariser in @eq-entropy, which penalises departures from uniformity; the learned grid’s entropy, 2.263, is close to the uniform maximum of 2.303. As these diagnostics are based on a single training run per dataset, they should be regarded as indicative.
+
+::: {#fig-fpqr-intermediate layout="[[47,47]]"}
+![Lead-time versus day-to-day variation](../figures/chapter-5/fig_fpqr_tau_dispersion.svg){#fig-fpqr-dispersion}
+
+![Association with irradiance](../figures/chapter-5/fig_fpqr_tau_confound.svg){#fig-fpqr-confound}
+
+Learned quantile fractions of {{< acr MLPQF first_use=false >}} over 92 test forecasts on {{< acr MLVS-PT first_use=false >}} and 152 on {{< acr SPS-UK first_use=false >}}. (a) Ratio of the dispersion of each fraction across lead times to its dispersion across forecast days. (b) Correlation between the midday fractions and daily mean irradiance before and after removing the seasonal trend.
+:::
+
+Overall, these results strongly support the proposed {{< acr MLPQF first_use=false >}} framework. Relative to {{< acr FPQR first_use=false >}}-{{< acr MLP first_use=false >}}, it achieves comparable forecasting performance at substantially lower computational cost. Compared with alternative probabilistic forecasting heads on a common backbone, it offers the strongest balance of calibration and sharpness under both {{< acr WS first_use=false >}} and stratified {{< acr CWE first_use=false >}}. However, the systematic over-coverage observed across all methods indicates that further calibration is required to achieve reliable probabilistic forecasts, motivating the conformal prediction framework developed in @sec-chap-conformal. These findings also motivate the backbone-generalisation study of @sec-sec-fpqr-exp4, which examines whether the observed advantages persist when the forecasting architecture is replaced.
+
+### Experiment 4: Backbone Generality {#sec-sec-mlpqf-backbone-generality}
+
+The results are summarised in @tbl-backbone-generality, which reports forecasting performance for each probabilistic head on both the {{< acr MLPF first_use=false >}} and {{< acr NHITS first_use=false >}} backbones. This experiment aims to determine whether the relative ranking of competing probabilistic forecasting heads remains stable when the forecasting backbone changes.
+
+For consistency, we refer to the fraction-proposal and quantile-value network as {{< acr MLPQF first_use=false >}} when paired with the {{< acr MLPF first_use=false >}} backbone and as {{< acr FPQR first_use=false >}} when paired with {{< acr NHITS first_use=false >}}. The underlying probabilistic head is unchanged; only the forecasting backbone differs.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Backbone | Model | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} (kW) | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} (strat.) | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} |
+|:--|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr MLPQF first_use=false >}} | 0.094 $\pm$ 0.008 | 3.00 $\pm$ 0.41 | 40.11 $\pm$ 9.89 | 0.847 $\pm$ 0.025 | 0.984 $\pm$ 0.013 | 0.426 $\pm$ 0.081 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr QR first_use=false >}} | 0.093 $\pm$ 0.005 | 2.71 $\pm$ 0.36 | 82.12 $\pm$ 41.55 | 0.674 $\pm$ 0.078 | 0.910 $\pm$ 0.045 | 0.250 $\pm$ 0.050 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr BNN first_use=false >}} | 0.092 $\pm$ 0.011 | 2.84 $\pm$ 0.60 | 86.49 $\pm$ 58.08 | 0.621 $\pm$ 0.090 | 0.894 $\pm$ 0.062 | 0.240 $\pm$ 0.058 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} | Laplace | 0.092 $\pm$ 0.005 | 3.03 $\pm$ 0.50 | 254.28 $\pm$ 97.82 | 0.298 $\pm$ 0.060 | 0.600 $\pm$ 0.078 | 0.111 $\pm$ 0.023 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr FPQR first_use=false >}} | 0.092 $\pm$ 0.008 | 2.95 $\pm$ 0.50 | **41.23 $\pm$ 13.11** | **0.870 $\pm$ 0.018** | 0.987 $\pm$ 0.011 | 0.434 $\pm$ 0.076 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr QR first_use=false >}} | **0.088 $\pm$ 0.008** | **2.62 $\pm$ 0.42** | 72.82 $\pm$ 48.63 | 0.690 $\pm$ 0.084 | 0.922 $\pm$ 0.049 | 0.255 $\pm$ 0.050 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr BNN first_use=false >}} | 0.096 $\pm$ 0.006 | 2.97 $\pm$ 0.45 | 117.96 $\pm$ 39.68 | 0.605 $\pm$ 0.061 | 0.859 $\pm$ 0.036 | 0.221 $\pm$ 0.047 |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr NHITS first_use=false >}} | Laplace | 0.091 $\pm$ 0.008 | 2.82 $\pm$ 0.55 | 149.02 $\pm$ 75.27 | 0.408 $\pm$ 0.066 | 0.754 $\pm$ 0.074 | 0.158 $\pm$ 0.030 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr MLPQF first_use=false >}} | 0.140 $\pm$ 0.040 | 0.30 $\pm$ 0.03 | **4.23 $\pm$ 0.50** | **0.829 $\pm$ 0.030** | 0.989 $\pm$ 0.005 | 0.457 $\pm$ 0.050 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr QR first_use=false >}} | 0.135 $\pm$ 0.045 | 0.26 $\pm$ 0.03 | 6.40 $\pm$ 3.31 | 0.753 $\pm$ 0.041 | 0.948 $\pm$ 0.026 | 0.257 $\pm$ 0.031 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} | {{< acr BNN first_use=false >}} | 0.136 $\pm$ 0.043 | 0.27 $\pm$ 0.04 | 9.09 $\pm$ 5.97 | 0.721 $\pm$ 0.093 | 0.914 $\pm$ 0.058 | 0.224 $\pm$ 0.026 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} | Laplace | 0.130 $\pm$ 0.040 | 0.24 $\pm$ 0.04 | 11.47 $\pm$ 3.30 | 0.361 $\pm$ 0.040 | 0.752 $\pm$ 0.050 | 0.102 $\pm$ 0.019 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr FPQR first_use=false >}} | 0.130 $\pm$ 0.040 | 0.28 $\pm$ 0.03 | 4.01 $\pm$ 0.50 | **0.846 $\pm$ 0.045** | 0.987 $\pm$ 0.016 | 0.443 $\pm$ 0.073 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr QR first_use=false >}} | **0.128 $\pm$ 0.040** | 0.25 $\pm$ 0.03 | **3.81 $\pm$ 1.15** | 0.806 $\pm$ 0.050 | 0.975 $\pm$ 0.015 | 0.276 $\pm$ 0.029 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr NHITS first_use=false >}} | {{< acr BNN first_use=false >}} | 0.187 $\pm$ 0.086 | 0.40 $\pm$ 0.11 | 10.64 $\pm$ 7.18 | 0.715 $\pm$ 0.041 | 0.914 $\pm$ 0.052 | 0.386 $\pm$ 0.118 |
+| {{< acr SPS-UK first_use=false >}} | {{< acr NHITS first_use=false >}} | Laplace | 0.134 $\pm$ 0.040 | **0.24 $\pm$ 0.05** | 7.51 $\pm$ 2.16 | 0.418 $\pm$ 0.086 | 0.833 $\pm$ 0.039 | 0.131 $\pm$ 0.039 |
+
+: Backbone generality across forecasting heads and backbones. {{< acr MLPQF first_use=false >}} and {{< acr FPQR first_use=false >}} use the same fraction-proposal and quantile-value head with {{< acr MLPF first_use=false >}} and {{< acr NHITS first_use=false >}}, respectively. {#tbl-backbone-generality tbl-colwidths="[6, 7, 6, 15, 13, 15, 15, 11, 11]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+The central result of @tbl-backbone-generality is that the relative ranking of the probabilistic forecasting heads remains largely unchanged when the forecasting backbone is replaced. Across both datasets, the proposed head achieves either the best or statistically indistinguishable interval-forecasting performance under the primary evaluation criterion, indicating that its advantages are not tied to a specific forecasting architecture.
+
+On {{< acr MLVS-PT first_use=false >}}, the proposed head achieves both the lowest {{< acr WS first_use=false >}} and the highest stratified {{< acr CWE first_use=false >}} on {{< acr MLPF first_use=false >}} and {{< acr NHITS first_use=false >}}. On {{< acr SPS-UK first_use=false >}}, it continues to attain the highest stratified {{< acr CWE first_use=false >}}, while {{< acr QR first_use=false >}} achieves a marginally lower {{< acr WS first_use=false >}} on {{< acr NHITS first_use=false >}}. However, this difference is not statistically significant. Consistent with these results, the {{< acr MCS first_use=false >}} retains only the proposed head on {{< acr MLVS-PT first_use=false >}}, whereas both the proposed head and {{< acr QR first_use=false >}} remain within the {{< acr MCS first_use=false >}} on {{< acr SPS-UK first_use=false >}}.
+
+These findings suggest that the relative performance of the competing probabilistic heads is driven primarily by the head architecture rather than by the forecasting backbone on which it is deployed. The remaining analyses examine the robustness of this conclusion from the perspectives of pairwise significance, metric sensitivity, and calibration.
+
+::: {#fig-ch5-benchmark-nhits-significance layout="[[47,47]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-5/ch5_benchmark_nhits_significance_matrix_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-5/ch5_benchmark_nhits_significance_matrix_uk.svg)
+
+Pairwise Diebold-Mariano significance on {{< acr WS first_use=false >}} for the four heads on the {{< acr NHITS first_use=false >}} backbone, Benjamini-Hochberg adjusted $p$-values on a continuous scale. Darker cells indicate a significant pairwise difference.
+:::
+
+The pairwise significance structure is shown in @fig-ch5-benchmark-nhits-significance. On {{< acr MLVS-PT first_use=false >}}, the proposed head significantly outperforms every alternative. On {{< acr SPS-UK first_use=false >}}, the comparison between {{< acr FPQR first_use=false >}} and {{< acr QR first_use=false >}} is not statistically significant, consistent with the {{< acr MCS first_use=false >}} retaining both methods. All remaining pairwise differences are significant.
+
+![{{< acr NRMSE first_use=false >}}, {{< acr CRPS first_use=false >}}, {{< acr WS first_use=false >}} and stratified {{< acr CWE first_use=false >}} for the four heads on the {{< acr NHITS first_use=false >}} backbone, by dataset, each on its own scale (median across folds, error bars one standard deviation); the {{< acr WS first_use=false >}} panel is log-scaled, since the two datasets differ by roughly an order of magnitude on this metric.](../figures/chapter-5/ch5_benchmark_nhits_primary_metrics.svg){#fig-ch5-benchmark-nhits-primary-metrics width="100%"}
+
+The metric-level behaviour is illustrated in @fig-ch5-benchmark-nhits-primary-metrics. Consistent with the findings reported for the {{< acr MLPF first_use=false >}} backbone (@fig-ch5-benchmark-primary-metrics), the competing heads exhibit only modest differences in {{< acr NRMSE first_use=false >}} and {{< acr CRPS first_use=false >}}. In contrast, {{< acr WS first_use=false >}} and stratified {{< acr CWE first_use=false >}} provide substantially greater discrimination, consistently favouring {{< acr FPQR first_use=false >}} and, to a lesser extent, {{< acr QR first_use=false >}}. The similarity of these patterns across both backbones further supports the backbone-independence of the proposed quantile-learning mechanism.
+
+Calibration behaviour is similarly consistent across backbones. The {{< acr KPT first_use=false >}} rejects nominal coverage for all forecasting heads, with empirical coverage exceeding the target 90% level in every case. Because the same pattern appears on both {{< acr MLPF first_use=false >}} and {{< acr NHITS first_use=false >}}, the resulting over-coverage is more likely attributable to the probabilistic forecasting heads than to the forecasting backbone itself. This observation directly motivates the conformal calibration framework developed in @sec-chap-conformal.
+
+The experiment therefore provides strong evidence that adaptive quantile-fraction learning’s performance advantages are largely independent of the forecasting backbone. Although absolute forecasting performance varies across datasets and architectures, the proposed head consistently matches or exceeds competing probabilistic forecasting methods according to the principal interval-quality metrics. These findings suggest that the gains arise primarily from the probabilistic forecasting head itself rather than from any specific forecasting architecture.
+
+## Conclusion {#sec-sec-fpq-conclusion}
+
+This chapter introduces a day-ahead net-load probabilistic forecasting method that uses historical net-load data and covariate features, including temperature ({{< acr Temp first_use=false >}}), global horizontal irradiance ({{< acr Ghi first_use=false >}}), and calendar-based variables. We propose a neural network-based quantile regression ({{< acr QR first_use=false >}}) model that employs a {{< acr DNN first_use=false >}} to parameterise both quantile fractions and their corresponding values, allowing the model to learn the net-load’s conditional distribution. We first present a general {{< acr DNN first_use=false >}} architecture, {{< acr FPSe2Q first_use=false >}}, followed by an enhanced version, the {{< acr MLPQF first_use=false >}} approach.
+
+Empirical evaluation on two real-world {{< acr LV first_use=false >}} datasets demonstrated that the proposed framework delivers accurate probabilistic net-load forecasts while remaining computationally efficient. The results showed that the adaptive quantile-learning mechanism consistently outperforms established probabilistic forecasting alternatives, and these advantages persist even when the backbone is replaced and under realistic operating conditions. These gains do not come at the expense of point accuracy. The probabilistic heads attain comparable {{< acr NRMSE first_use=false >}} and {{< acr CRPS first_use=false >}} while differing substantially in {{< acr WS first_use=false >}}, and the learned quantile grid improves interval quality over a fixed grid without degrading the point forecast. Forecast accuracy and reliable uncertainty quantification are therefore complementary rather than competing objectives. In answer to the first part of **RQ3**, a lightweight {{< acr DNN first_use=false >}} can produce accurate probabilistic forecasts by learning both the quantile fractions and the quantile values. However, none of the evaluated heads attains nominal coverage, which motivates the calibration framework of @sec-chap-conformal.
+
+A key finding is that the relative performance ranking of the forecasting methods remained unchanged when the methods used forecast rather than observed irradiance data as inputs. Although forecasting accuracy deteriorated as input uncertainty increased, the proposed framework remained competitive, indicating that its advantages are robust to the levels of exogenous forecasting error expected in operational deployment. Similarly, the backbone-generalisation study showed that the same performance advantages persist across different forecasting architectures, demonstrating that the gains arise principally from the {{< acr FPQR first_use=false >}} design rather than from the forecasting backbone itself.
+
+Nevertheless, the real-time evaluation also highlighted an important limitation. Forecast accuracy remains sensitive to the quality of irradiation forecasts, demonstrating that uncertainty in exogenous inputs propagates directly into uncertainty in net-load predictions. Because such uncertainty is rarely available explicitly, future work should investigate methods to estimate and propagate it through the forecasting process, including deep generative models that model both exogenous variables and their associated uncertainty.
+
+A second limitation involves discretisation. {{< acr FPQR first_use=false >}} represents the conditional distribution using a finite set of quantiles, so any functional of that distribution relies on an interpolated approximation rather than a closed form. The quality of this approximation, especially in the tails, is limited by the number of quantile fractions the network can learn. When a parametric form is appropriate, learning its parameters directly avoids discretisation and results in a smaller model. @sec-chap-multi-target explores this alternative and shows that the choice between these approaches matters when forecasting multiple interdependent variables.
+
+A third limitation is that reported coverage is guaranteed only on average over the training distribution. The Huber quantile loss calibrates quantiles under the assumption of correct model specification and consistent data conditions. However, empirical coverage may deviate from its nominal level if the model is misspecified or if data conditions vary. Therefore, the calibration achieved by {{< acr FPQR first_use=false >}} depends on a correctly fitted model and does not hold universally. @sec-chap-conformal addresses this limitation by introducing a distribution-free adaptive conformal calibration procedure. This approach applies to the forecasting model’s raw output and provides a finite-sample coverage guarantee that is independent of model specification.

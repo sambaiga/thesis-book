@@ -236,7 +236,8 @@ def tex_to_md(text: str, tok: Tokens) -> str:
 def image_path(raw: str) -> str:
     """Path of a thesis figure inside the book (converted by figures.py)."""
     p = Path(raw)
-    return f"../figures/{p.parent.name.lower()}/{p.stem}.{'png' if p.suffix.lower() == '.png' else 'svg'}"
+    stem = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_.]", "-", p.stem)).strip("-")  # no spaces or brackets in file names
+    return f"../figures/{p.parent.name.lower()}/{stem}.{'png' if p.suffix.lower() == '.png' else 'svg'}"
 
 
 # ---- figures -----------------------------------------------------------------------------------------------------
@@ -295,6 +296,9 @@ def cell_md(cell: str, tok: Tokens) -> str:
     cell = re.sub(
         r"\\textcolor\{(rq\w+)\}\{\\textbf\{([^{}]*)\}\}", lambda m: tok.add("[**%s**]{.c-%s}" % (m.group(2), m.group(1))), cell
     )
+    # \B is \bfseries in the thesis preamble: it sets the rest of the cell in bold (the best result of the column).
+    if re.match(r"\\B(?![A-Za-z])", cell):
+        cell = "\\textbf{" + re.sub(r"\\B(?![A-Za-z])\s*", "", cell) + "}"
     md = tex_to_md(cell, tok) if cell else ""
     return md.replace("\n", " ").replace("|", "\\|")
 
@@ -322,6 +326,7 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
     width = max(len(r) for r in rows)
     aligns = aligns[:width] + [":--"] * (width - len(aligns))
     rows = [r + [""] * (width - len(r)) for r in rows]
+    rows = [[re.sub(r" (\$\\pm\$) ", "\u00a0\\1\u00a0", c) for c in r] for r in rows]  # keep mean ± deviation on one line
     out = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join(aligns) + "|"]
     out += ["| " + " | ".join(r) + " |" for r in rows[1:]]
     caption = tex_to_md(cap.group(1), tok) if cap else ""
@@ -335,6 +340,10 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
         sizes.append(max(longest, 5))
     widths = [round(100 * v / sum(sizes)) for v in sizes]
     block = "\n".join(out) + f"\n\n: {caption} {{#{ident(label.group(1))} tbl-colwidths=\"{widths}\"}}"
+    if "\\tablescaled" in body:
+        # The thesis scales this table to the text width: print it in a smaller type so that mean ± deviation cells do not break.
+        block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n{\\footnotesize\n```\n:::\n\n' + block
+                 + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n}\n```\n:::')
     if "landscape" in body_env:
         block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n\\begin{landscape}\n```\n:::\n\n' + block
                  + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\end{landscape}\n```\n:::')
@@ -404,6 +413,8 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
     for row in rows:
         labels = re.findall(r"\\label\{([^{}]+)\}", row)
         row = math_ac(math_macros(re.sub(r"\\label\{[^{}]+\}", "", row).strip()))
+        # A display line that starts with - + = looks like a list or table rule to the Markdown parser: keep each equation on one line.
+        row = re.sub(r"\s*\n\s*", " ", row)
         unnumbered = "\\nonumber" in row or "\\notag" in row
         row = row.replace("\\nonumber", "").replace("\\notag", "")
         if env.startswith("align"):
@@ -429,6 +440,7 @@ def convert(src: Path) -> str:
     tok = Tokens()
     title = tex_to_md(re.search(r"\\fancychapter\{" + BRACES + r"\}", text).group(1), tok).replace("\n", " ")
     text = re.sub(r"^[ \t]*\\(?:definecolor|providecommand)\{.*$", "", text, flags=re.M)
+    text = re.sub(r"\\begin\{table\}(?:\[[^\]]*\])?(?:(?!\\end\{table\}).)*?\\begin\{adjustbox\}.*?\\end\{table\}", lambda m: m.group(0).replace("\\begin{adjustbox}", "\\tablescaled\\begin{adjustbox}", 1), text, flags=re.S)
     text = re.sub(r"\\fancychapter\{" + BRACES + r"\}|\\cleardoublepage|\\centering|\\hfill|\\(?:begin|end)\{adjustbox\}(?:\{[^{}]*\})?", "", text)
     label = re.search(r"\\label\{(chap:[^{}]+)\}", text).group(1)
     text = text.replace(f"\\label{{{label}}}", "", 1)

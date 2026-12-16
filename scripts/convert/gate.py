@@ -21,3 +21,12 @@ hk = {k for s in re.findall(r'data-cites="([^"]*)"', main) for k in s.split()}
 print("cite keys", len(keys), "| html", len(hk), "| missing", sorted(keys - hk), "| extra", sorted(hk - keys))
 print("footnotes", count(r"\\footnote", tex), "| html", count(r'id="fn\d', main))
 print("unresolved refs in html:", count(r"\?@", main), "| unexpanded shortcodes:", count(r"\{\{<", main))
+# Every number with a decimal point in the LaTeX text must appear as often in the book (table cells lose numbers when a macro swallows them).
+from collections import Counter  # noqa: E402
+
+plain = re.sub(r"\\(?:label|cite|cref|Cref|includegraphics)(?:\[[^\]]*\])?\{[^}]*\}", "", tex)
+plain = re.sub(r"\\(?:begin|end)\{[^}]*\}(?:\[[^\]]*\])?(?:\{[^}]*\})?", "", plain)
+html_text = re.sub(r"<[^>]+>", " ", main)
+num = re.compile(r"(?<![\w.\\])\d+\.\d+(?![\w])")
+lost = Counter(num.findall(plain)) - Counter(num.findall(html_text))
+print("decimal numbers in LaTeX missing from the book:", dict(lost) if lost else "none")

@@ -97,9 +97,7 @@ where $\epsilon \sim \mathcal{N}(0, \sigma_{\epsilon})$ is homogeneous noise tha
 The stochastic nature of {{< acr BNN first_use=false >}}s means that they can produce multiple possible predictions for a given input. Rather than being fixed by training, the parameter vector $\textcolor[HTML]{7035B7}{\theta}$ is treated as a random variable with a prior distribution $p(\textcolor[HTML]{7035B7}{\theta})$, which represents beliefs about the parameter values before any data is seen. Learning consists of updating the prior into the posterior $p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}})$ implied by the observed data, which follows from Bayes’ rule:
 
 $$
-p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}}) = \frac{p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})}{p(\textcolor[HTML]{A6662D}{\mathcal{D}})},
-\qquad
-p(\textcolor[HTML]{A6662D}{\mathcal{D}}) = \int p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})\,\mathrm{d}\textcolor[HTML]{7035B7}{\theta} ,
+p(\textcolor[HTML]{7035B7}{\theta}|\textcolor[HTML]{A6662D}{\mathcal{D}}) = \frac{p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})}{p(\textcolor[HTML]{A6662D}{\mathcal{D}})}, \qquad p(\textcolor[HTML]{A6662D}{\mathcal{D}}) = \int p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})\,p(\textcolor[HTML]{7035B7}{\theta})\,\mathrm{d}\textcolor[HTML]{7035B7}{\theta} ,
 $$ {#eq-bnn-posterior}
 
 where $p(\textcolor[HTML]{A6662D}{\mathcal{D}}|\textcolor[HTML]{7035B7}{\theta})$ is the likelihood and $p(\textcolor[HTML]{A6662D}{\mathcal{D}})$ is the marginal likelihood, or evidence. Predictions are then obtained by marginalising over the posterior rather than by evaluating the network at a single parameter setting.
@@ -241,10 +239,7 @@ where $\epsilon_{{\tau}} = \textcolor[HTML]{A6662D}{y_t}-\textcolor[HTML]{107591
 However, the pinball loss is non-differentiable at the origin, as reported in [@Ostrovski2018]. To address this issue, researchers adopt a smooth approximation of the pinball loss, using the Huber function, as defined in @sec-sec-quantile-regression-chapter2:
 
 $$
-\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon_{\tau_t^n})=\begin{cases}
-\frac{1}{2}\epsilon_{\tau_t^n}^2 & \text{if } |\epsilon_{\tau_t^n}|\geq \textcolor[HTML]{8D5DC5}{\kappa}\\
-\textcolor[HTML]{8D5DC5}{\kappa}|\epsilon_{\tau_t^n}| - \frac{1}{2}\textcolor[HTML]{8D5DC5}{\kappa} & \text{if }\epsilon_{\tau_t^n}<0,
-\end{cases}
+\rho_{\textcolor[HTML]{8D5DC5}{\kappa}}(\epsilon_{\tau_t^n})=\begin{cases} \frac{1}{2}\epsilon_{\tau_t^n}^2 & \text{if } |\epsilon_{\tau_t^n}|\geq \textcolor[HTML]{8D5DC5}{\kappa}\\ \textcolor[HTML]{8D5DC5}{\kappa}|\epsilon_{\tau_t^n}| - \frac{1}{2}\textcolor[HTML]{8D5DC5}{\kappa} & \text{if }\epsilon_{\tau_t^n}<0, \end{cases}
 $$
 
 ::: {#fig-huber-loss layout="[[22,22,22,22]]"}
@@ -410,18 +405,13 @@ Examples of interval calibration at a nominal coverage of $1-\alpha=0.90$. Hollo
 The {{< acr PICP first_use=false >}}, defined in @eq-picp, measures the proportion of times that the observed value falls within the predicted interval [@Rodrigues2020; @Tagasovska2018].
 
 $$
-\mathrm{PICP} = \frac{1}{H}\sum_{t=1}^H
-    \mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C} = [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\right)
+\mathrm{PICP} = \frac{1}{H}\sum_{t=1}^H \mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C} = [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\right)
 $$ {#eq-picp}
 
 where
 
 $$
-\mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C}\right)=
-    \begin{cases}
-        0, & \textcolor[HTML]{A6662D}{y_t} \notin [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\\
-        1, & \textcolor[HTML]{A6662D}{y_t} \in [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]
-    \end{cases}
+\mathbb{I}\left(\textcolor[HTML]{A6662D}{y_t} \in \mathcal{C}\right)= \begin{cases} 0, & \textcolor[HTML]{A6662D}{y_t} \notin [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}]\\ 1, & \textcolor[HTML]{A6662D}{y_t} \in [\mathcal{C}^L_{t}, \mathcal{C}^U_{t}] \end{cases}
 $$ {#eq-ind}
 
 In this context, $\mathcal{C}^U_{t}$ and $\mathcal{C}^L_{t}$ denote the upper and lower bounds of the predictive interval, respectively, and $\mathbb{I}(\cdot)$ represents the indicator function as defined in @eq-ind.
@@ -439,18 +429,13 @@ A well-calibrated model demonstrates $\mathrm{PICP} \approx 1-\textcolor[HTML]{8
 The {{< acr PICP first_use=false >}} and the {{< acr NMPI first_use=false >}} are also inversely related: reducing the {{< acr NMPI first_use=false >}} often lowers the {{< acr PICP first_use=false >}}, and vice versa. For example, an excessively wide interval trivially achieves near-perfect coverage but fails to provide useful information about model uncertainty. To address this limitation, the {{< acr CWC >}} integrates both coverage and sharpness into a single evaluative framework [@Zhang2020; @Khosravi2011]:
 
 $$
-\mathrm{CWC} = \mathrm{NMPI} + \textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{PICP}}}\,
-    e^{\left(-\gamma\left|\mathrm{PICP}-\textcolor[HTML]{8D5DC5}{\alpha}\right|\right)}
+\mathrm{CWC} = \mathrm{NMPI} + \textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{PICP}}}\, e^{\left(-\gamma\left|\mathrm{PICP}-\textcolor[HTML]{8D5DC5}{\alpha}\right|\right)}
 $$ {#eq-cwc}
 
 where $\textcolor[HTML]{8D5DC5}{\alpha}$ is the predetermined confidence level and $\gamma$ is the penalty parameter:
 
 $$
-\gamma =
-    \begin{cases}
-        0 & \text{ if } \mathrm{PICP}\geq \textcolor[HTML]{8D5DC5}{\alpha}\\
-        1 & \text{ otherwise}
-    \end{cases}
+\gamma = \begin{cases} 0 & \text{ if } \mathrm{PICP}\geq \textcolor[HTML]{8D5DC5}{\alpha}\\ 1 & \text{ otherwise} \end{cases}
 $$ {#eq-cwc-gamma}
 
 Because it treats coverage and width as separable rewards, each independently improvable, the {{< acr CWC first_use=false >}} is not a proper scoring rule: a forecast can purchase a better {{< acr CWC first_use=false >}} by narrowing its interval past the point of calibration. Its behaviour additionally depends on the user-defined penalty weighting, which limits its interpretability across datasets.
@@ -458,14 +443,7 @@ Because it treats coverage and width as separable rewards, each independently im
 Beyond the {{< acr CWC first_use=false >}}, alternative approaches such as the {{< acr WS >}} [@8453025] combine coverage and sharpness into a strictly proper scoring rule, defined as
 
 $$
-\mathrm{WS}_t=
-    \begin{cases}
-        \delta_t & \text{ if } \mathcal{C}^L_{t} \leq \textcolor[HTML]{A6662D}{y_t} \leq \mathcal{C}^U_{t}\\[2pt]
-        \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\mathcal{C}^L_{t}-\textcolor[HTML]{A6662D}{y_t}\right)
-            & \text{ if } \textcolor[HTML]{A6662D}{y_t} < \mathcal{C}^L_{t}\\[2pt]
-        \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\textcolor[HTML]{A6662D}{y_t}-\mathcal{C}^U_{t}\right)
-            & \text{ if } \textcolor[HTML]{A6662D}{y_t} > \mathcal{C}^U_{t}
-    \end{cases}
+\mathrm{WS}_t= \begin{cases} \delta_t & \text{ if } \mathcal{C}^L_{t} \leq \textcolor[HTML]{A6662D}{y_t} \leq \mathcal{C}^U_{t}\\[2pt] \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\mathcal{C}^L_{t}-\textcolor[HTML]{A6662D}{y_t}\right) & \text{ if } \textcolor[HTML]{A6662D}{y_t} < \mathcal{C}^L_{t}\\[2pt] \delta_t + \frac{2}{\textcolor[HTML]{8D5DC5}{\alpha}}\left(\textcolor[HTML]{A6662D}{y_t}-\mathcal{C}^U_{t}\right) & \text{ if } \textcolor[HTML]{A6662D}{y_t} > \mathcal{C}^U_{t} \end{cases}
 $$ {#eq-ws}
 
 where $\delta_t = \mathcal{C}^U_{t} - \mathcal{C}^L_{t}$ is the interval width.
@@ -475,8 +453,7 @@ The {{< acr WS first_use=false >}} is a strictly proper scoring rule for the $\t
 The {{< acr CRPS first_use=false >}}, formally defined in @eq-crps, quantifies the discrepancy between the predicted cumulative distribution and the observed outcome. It is calculated as the integral of the squared difference between the predicted {{< acr CDF >}} and the empirical {{< acr CDF first_use=false >}}. Notably, the {{< acr CRPS first_use=false >}} attains its minimum value when the predicted distribution perfectly aligns with the empirical distribution of observations, thus serving as a comprehensive measure of forecast accuracy [@ZHANG20191395].
 
 $$
-\mathrm{CRPS} = \frac{1}{T}\sum_{t=1}^T \int_{-\infty}^{\infty}
-    \left(\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t) - \mathbb{I}\{\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}\}\right)^2
+\mathrm{CRPS} = \frac{1}{T}\sum_{t=1}^T \int_{-\infty}^{\infty} \left(\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t) - \mathbb{I}\{\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}\}\right)^2
 $$ {#eq-crps}
 
 where $\mathbb{I}\{\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}\}$ is the indicator function, which is $1$ if $\textcolor[HTML]{A6662D}{\hat{y}}_t \leq \textcolor[HTML]{A6662D}{y_t}$ and $0$ otherwise. $\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t)$ is a {{< acr CDF first_use=false >}} defined as $\textcolor[HTML]{107591}{F}(\textcolor[HTML]{A6662D}{\hat{y}}_t)=\int_{-\infty}^{\textcolor[HTML]{A6662D}{y_t}} p(\textcolor[HTML]{A6662D}{y})\,dy$, and $p(\textcolor[HTML]{A6662D}{y_t})$ is the {{< acr PDF first_use=false >}} of $\textcolor[HTML]{A6662D}{y}$.
@@ -517,6 +494,12 @@ A recent review [@Haben2021] found that of 221 articles, only 52 (56 %) used p
 ```
 :::
 
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
 | **Dataset** | **Location** | **Parameters** | **Data Rate** | **Duration** | **Licence** | **PV Data** | **Weather Data** | **Customers** |
 |:--|:--|:--|:--|:--|:--|:--|:-:|:-:|
 | {{< acr SPS-UK >}}[@Borghini2021]^[<https://zenodo.org/record/5500457>, DOI: <https://doi.org/10.5281/zenodo.5500457> (accessed 2023).]<span></span> | UK | Demand in MW | 30 min. | Nov 2017-July 2020 | Public | Yes | Yes | NA |
@@ -527,6 +510,12 @@ A recent review [@Haben2021] found that of 221 articles, only 52 (56 %) used p
 | {{< acr IDST-USA >}} [@bu2019time]^[http://wzy.ece.iastate.edu/Testsystem.html (accessed 2023)]<span></span> | USA | Grid data | 1 hour | 1Year | Free access | Yes | No | 240 |
 
 : Public data-set for {{< acr LV first_use=false >}} substation net-load forecasting. Note NA: Not Available. {#tbl-dataset tbl-colwidths="[15, 9, 14, 10, 14, 8, 8, 12, 10]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
 
 ::: {.content-visible when-format="pdf"}
 ```{=latex}
@@ -541,6 +530,12 @@ Researchers also utilise power-flow simulation tools to generate near-realistic 
 ### Overview of Datasets and Concepts Used in the Thesis {#sec-back-overview-of-concepts}
 
 This section provides a summary of the key concepts and datasets employed throughout this thesis as tabulated in @tbl-conecpts.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
 
 |  |  | [**RQ1**]{.c-rqone} | [**RQ2**]{.c-rqtwo} | [**RQ3**]{.c-rqthree} |  | [**RQ4**]{.c-rqfour} |
 |:--|:--|:-:|:-:|:-:|:-:|:-:|
@@ -572,6 +567,12 @@ This section provides a summary of the key concepts and datasets employed throug
 |  | {{< acr DER first_use=false >}} penetration |  |  |  |  | [●]{.c-rqfour} |
 
 : Datasets, forecasting settings, methods, and evaluation concepts used in each chapter. @sec-chap-back introduces all of them; a mark shows each chapter in which a concept is applied, coloured by the research question that the chapter addresses, as in @fig-research-design. {#tbl-conecpts tbl-colwidths="[23, 29, 9, 9, 9, 9, 9]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
 
 This research uses the two main datasets, {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}}, to evaluate and validate the proposed net-load forecasting methods. These datasets serve as benchmarks for assessing the performance and suitability of the forecasting methods investigated in the thesis. {{< acr MLVS-PT first_use=false >}} is the primary dataset and the main focus of the research. The {{< acr SPS-UK first_use=false >}} dataset to evaluate the generalizability of the results.
 
@@ -701,12 +702,7 @@ Together, the three datasets span a range of operating conditions, aggregation l
 Each customer is assigned a unique half-hourly demand profile from the Low Carbon London trial,^[<https://data.london.gov.uk/dataset/smartmeter-energy-use-data-in-london-households>] comprising 5560 households. Profiles are aligned by day of week, normalised to unit mean, and scaled using a target {{< acr ADMD >}} rather than annual energy consumption, ensuring realistic diversity behaviour. Customer demand is scaled according to
 
 $$
-\textcolor[HTML]{A6662D}{P}^{\,i}
-\leftarrow
-\textcolor[HTML]{A6662D}{P}^{\,i}
-\cdot
-\frac{\textcolor[HTML]{8D5DC5}{\mathrm{ADMD}}^{\ast}}
-{\max_t \left( \sum_j \textcolor[HTML]{A6662D}{P}^{\,j}_t \right) / N},
+\textcolor[HTML]{A6662D}{P}^{\,i} \leftarrow \textcolor[HTML]{A6662D}{P}^{\,i} \cdot \frac{\textcolor[HTML]{8D5DC5}{\mathrm{ADMD}}^{\ast}} {\max_t \left( \sum_j \textcolor[HTML]{A6662D}{P}^{\,j}_t \right) / N},
 $$ {#eq-ch2-admd}
 
 where $N$ denotes the customer count. An {{< acr ADMD first_use=false >}} target of 0.8 kW is adopted to maintain near-compliance with EN 50160 prior to the addition of {{< acr DER plural=true first_use=false >}}.

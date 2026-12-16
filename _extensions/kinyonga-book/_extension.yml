@@ -73,6 +73,7 @@ contributes:
         - latex/fonts.tex
         - latex/typography.tex
         - latex/page-style.tex
+        - latex/thesis.tex
       include-before-body:
         - latex/cover.tex
       format-resources:

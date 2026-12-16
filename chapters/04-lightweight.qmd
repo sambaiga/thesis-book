@@ -150,6 +150,12 @@ More precisely, we adopt 7-fold back-testing cross-validation with an expanding 
 
 The experiment results are presented in @tbl-results, summarizing the average scores across seven folds. Notably, the proposed generic {{< acr DNN first_use=false >}} architecture exhibits superior performance, with a {{< acr NRMSE first_use=false >}} ranging between 0.07 and 0.08. Correspondingly, the {{< acr MAE first_use=false >}} falls within the 3.3 kW to 3.8 kW range, with the {{< acr MLP first_use=false >}} based generic architecture ({{< acr MLP first_use=false >}}-Mixer in @tbl-results) model demonstrating the lowest MAE and NRMSE. This highlights the effectiveness of the generic {{< acr DNN first_use=false >}} architecture featuring two encoders in predicting net-load demand, particularly in high {{< acr PV first_use=false >}} penetration.
 
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
 | Model | {{< acr MAE first_use=false >}}$.10^3$ | {{< acr NRMSE first_use=false >}} |
 |:--|:-:|:-:|
 | SARIMA | 31.94 $\pm$ 23.85 | 0.49 $\pm$ 0.27 |
@@ -157,11 +163,17 @@ The experiment results are presented in @tbl-results, summarizing the average sc
 | SVR | 5.50 $\pm$ 0.86 | 0.12 $\pm$ 0.01 |
 | RF | 5.03 $\pm$ 0.56 | 0.11 $\pm$ 0.01 |
 | GRU | 3.81 $\pm$ 0.20 | 0.08 $\pm$ 0.01 |
-| {{< acr MLP first_use=false >}}-Mixer | $\pm$ 0.16 | $\pm$ 0.01 |
+| {{< acr MLP first_use=false >}}-Mixer | **3.35 $\pm$ 0.16** | **0.07 $\pm$ 0.01** |
 | {{< acr GRU first_use=false >}}-Mixer | 3.57 $\pm$ 0.18 | 0.08 $\pm$ 0.01 |
 | UNET-Mixer | 3.47 $\pm$ 0.20 | 0.08 $\pm$ 0.01 |
 
-: Experiment results {#tbl-results tbl-colwidths="[29, 38, 32]"}
+: Experiment results {#tbl-results tbl-colwidths="[25, 38, 38]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
 
 Although the performance difference between generic {{< acr DNN first_use=false >}} architecture and other models, such as {{< acr RF first_use=false >}} and {{< acr GRU first_use=false >}}, is relatively modest,it suggests potential for improvement in the proposed architecture.
 
