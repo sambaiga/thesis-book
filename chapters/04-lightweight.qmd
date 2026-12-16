@@ -1,0 +1,459 @@
+# Lightweight Deep-Neural Networks for Net-Load Forecasting at LV Substations {#sec-chap-four}
+
+Accurate net-load forecasting at {{< acr LV first_use=false >}} distribution substations is crucial for optimizing power grid operations, particularly with increasing {{< acr PV first_use=false >}} generation integration. This chapter explores the potential of leveraging simpler {{< acr DNN first_use=false >}} architectures for scalable and accurate net-load forecasting in LV systems. The chapter addresses the following research question:
+
+::: highlights
+**RQ2**. How can a lightweight {{< acr DNN first_use=false >}} be designed to improve both computational efficiency and forecasting performance in {{< acr LV first_use=false >}} net-load forecasting?
+:::
+
+Addressing **RQ2**, this chapter proposes lightweight {{< acr DNN first_use=false >}} models designed explicitly for {{< acr LV first_use=false >}} distribution systems. These models balance forecasting accuracy and computational efficiency, making them ideal for real-world applications. Building on the insights from @sec-chap-chapter3 on how meteorological variables influence net-load, this chapter presents a framework for short-term net-load forecasting. This framework leverages {{< acr DNN first_use=false >}}s to capture the complex interactions between historical net-load data and future meteorological variables, ultimately leading to more accurate forecasts.
+
+The chapter is structured as follows. @sec-sec-chapter-4-prob-formulation introduces the short-term net-load forecasting problem formulation adopted throughout this thesis. It then presents the main contributions of this chapter: a generic {{< acr DNN first_use=false >}} architecture (@sec-sec-generic-arch) and a scalable {{< acr MLP first_use=false >}}-based architecture for net-load forecasting in @sec-sec-scalbel-mlp-arch. Finally @sec-sec-chapter-four-conclusion discusses the contributions, impact, and limitations of the proposed approaches.
+
+The chapter draws on contributions from the following publications
+
+::: publist
+1.  **Anthony Faustine**, Pereira L. FPSeq2Q: Fully Parameterized Sequence to Quantile Regression for Net-Load Forecasting with Uncertainty Estimates. IEEE Transactions on Smart Grid 2022.
+
+2.  **Anthony Faustine**, Nunes, N., Pereira L. Efficiency through Simplicity: MLP-based Approach for Net-Load Forecasting with Uncertainty Estimates in Low-Voltage Distribution Networks. IEEE Transaction of Power Systems
+:::
+
+This chapter draws on the generic {{< acr DNN first_use=false >}} architecture of the first publication and on the {{< acr MLPF first_use=false >}} design, benchmark, and ablation studies of the second.
+
+## Problem Formulation {#sec-sec-chapter-4-prob-formulation}
+
+Short-term load forecasting aims to predict the near-future load $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t+1:H}$ over the forecast horizon $H$ (ranging from a few hours to one week). Many existing short-term load forecasting methods primarily rely on historical load data. However, as discussed in @sec-chapt3-influnec-exogenous-experiment, external factors like special events, holidays, and weather variables can also influence load variations. Thus, solely relying on historical data might constrain the model’s ability to adapt effectively to the rapidly evolving power system landscape of the power system, where {{< acr RES first_use=false >}} sources play an increasingly prominent role [@Kaur2016].
+
+We model the near-future net-load $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t+1:H}$ over the forecast horizon $H$ based on input variables, which include historical or past features $\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L:t}$ with a time lag of $L$ and future exogenous or covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_{t+1:H}$ with future horizon window $H$. In this context, historical features refer to past data (including historical load demand $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t-L:t}$, historical covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_{t-L:t}$, and any other variables that may be useful for understanding underlying trends and patterns in the data). In contrast, future covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_{t+1:H}$ are known in advance and may help make predictions of power demand $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t+1:H}$.
+
+The goal is to provide a point forecast $\textcolor[HTML]{A6662D}{\mathbf{y}}_H=\{\textcolor[HTML]{A6662D}{y_{t+1}}, \ldots \textcolor[HTML]{A6662D}{y_{H}} \}$ given the historical features (including the past targets) $\textcolor[HTML]{A6662D}{\mathbf{x}}_L=\{\textcolor[HTML]{A6662D}{x_{t-L}}, \textcolor[HTML]{A6662D}{x_{t-L+1}}\ldots \textcolor[HTML]{A6662D}{x_t}\}$ and future covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_H=\{c_{t+1}, c_{t+2}\ldots c_{H}\}$ such that:
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H = \textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T)
+$$ {#eq-pointforecast}
+
+## Generic DNN Architecture {#sec-sec-generic-arch}
+
+This section proposes a novel {{< acr DNN first_use=false >}} framework for net-load forecasting as depicted in @fig-generic-encoder. The framework addresses the challenge of capturing the complex interactions between historical net-load demands and future covariates such as {{< acr Temp first_use=false >}}, {{< acr Ghi first_use=false >}}, and calendar-based features by employing separate encoders. Specifically, the model decomposes @eq-pointforecast into two encoders: a historical features encoder $g(\textcolor[HTML]{A6662D}{\mathbf{x}}_L; \textcolor[HTML]{7035B7}{\theta})$ and a future covariates encoder $h(\textcolor[HTML]{A6662D}{\mathbf{c}}_H; \textcolor[HTML]{7035B7}{\theta})$. This architecture allows the network to effectively learn feature representations, denoted by $\textcolor[HTML]{107591}{\phi}(g)$ and $\textcolor[HTML]{107591}{\phi}(h)$, that capture the unique characteristics of historical net-load demand (represented by lagged inputs $\textcolor[HTML]{A6662D}{\mathbf{x}}_{L}$ and time-varying, pre-known future information (represented by $\textcolor[HTML]{A6662D}{\mathbf{c}}_{H}$) such that:
+
+$$
+\textcolor[HTML]{107591}{\phi}(f)=\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}\left(\textcolor[HTML]{A6662D}{\mathbf{x}}_L\right) 
+$$
+
+$$
+\textcolor[HTML]{107591}{\phi}(h)=\textcolor[HTML]{107591}{h_{\textcolor[HTML]{7035B7}{\theta}}}\left(\textcolor[HTML]{A6662D}{\mathbf{c}}_H\right)
+$$ {#eq-ch4-2}
+
+This separation allows the network to better capture the variability and dependencies between these variables in the forecasting process, ultimately leading to potentially improved prediction accuracy.
+
+::: {#fig-generic-arch layout="[[35,45]]"}
+![Generic architecture](../figures/chapter-5/Generic-arch.svg){#fig-generic-encoder}
+
+![Decoder](../figures/chapter-5/generic_decoder.svg){#fig-generic-decoder}
+
+A proposed generic DNN-based forecasting architecture with two encoders and a decoder. (a) The encoders process historical net-load data and future covariate data, respectively. (b) The decoder uses multi-head attention and FFN to combine the encoded representations and produce the forecast.
+:::
+
+The encoder, $g(\textcolor[HTML]{A6662D}{\mathbf{x}}; \textcolor[HTML]{7035B7}{\theta})$, can be parameterized with any appropriate {{< acr DNN first_use=false >}} architecture such as {{< acr MLP first_use=false >}}, {{< acr CNN first_use=false >}}, and {{< acr RNN first_use=false >}} or transformers. The $h(\textcolor[HTML]{A6662D}{\mathbf{z}})$ encoder is implemented using {{< acr MLP first_use=false >}}-Mixer architecture introduced in [@tolstikhin2021mlpmixer]. The two encoders are followed by a multi-head attention mechanism and a {{< acr FFN >}} decoder. Multi-head attention enables the model to attend to different parts of the input sequence, thereby encoding multiple relationships between the learned feature representations. Specifically, we use multi-head attention to attend information from past-feature inputs $\textcolor[HTML]{107591}{\phi}(f)$ and future covariate inputs $\textcolor[HTML]{107591}{\phi}(h)$, where $\textcolor[HTML]{107591}{\phi}(h)$ is the query, and $\textcolor[HTML]{107591}{\phi}(g)$ is the key and value. The final layer is a decoder consisting of three {{< acr FFN first_use=false >}} layers, as illustrated in @fig-generic-encoder, and takes in the attention feature representation $\textcolor[HTML]{107591}{\phi}(A_{hg})$ between $\textcolor[HTML]{107591}{\phi}(g)$ and $\textcolor[HTML]{107591}{\phi}(h)$ from the two encoders to produce the forecast $\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H = \textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T)$, such that:
+
+$$
+\textcolor[HTML]{107591}{\phi}(A_{hg}) = \textcolor[HTML]{107591}{\mathrm{MultiHead}}(\textcolor[HTML]{107591}{\phi}(h), \textcolor[HTML]{107591}{\phi}(g), \textcolor[HTML]{107591}{\phi}(g))
+$$ {#eq-ch4-3}
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H = \textcolor[HTML]{107591}{\mathrm{Decoder}}(\textcolor[HTML]{107591}{\phi}(A_{hg}))
+$$ {#eq-ch4-4}
+
+### Loss function and training procedure {#sec-sub-loss-generic-arch}
+
+The generic {{< acr DNN first_use=false >}} architecture presented in @sec-sec-generic-arch is trained to minimize a combined loss function incorporating both {{< acr MSE first_use=false >}} and {{< acr MAE first_use=false >}}. The combined loss function is defined as:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\textcolor[HTML]{7035B7}{\theta}} (\textcolor[HTML]{A6662D}{\mathbf{y}}_H, \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H) =\frac{1}{H}\sum_{t=1}^H \textcolor[HTML]{8D5DC5}{\lambda}(\textcolor[HTML]{A6662D}{y_t}-\textcolor[HTML]{A6662D}{\hat{y}}_t)^2 + (1-\textcolor[HTML]{8D5DC5}{\lambda})|\textcolor[HTML]{A6662D}{y_t}-\textcolor[HTML]{A6662D}{\hat{y}}_t|
+$$ {#eq-combined-mse-mae}
+
+::: {#alg-sgd}
+| **Input:** Given deep neural network $\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}$, learning rate $\textcolor[HTML]{8D5DC5}{\alpha}$ and dataset $\textcolor[HTML]{A6662D}{\mathcal{D}}$
+| Initialize $\textcolor[HTML]{7035B7}{\theta}$ randomly
+| Create random batches $N_b$ of size $B$ from $\textcolor[HTML]{A6662D}{\mathcal{D}}$
+| **while** not converged **do**
+|     **for** each min-batch $B$ **do**
+|         Compute $\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H=\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_H)$
+|         Compute cost function $\textcolor[HTML]{107591}{\mathcal{L}}_{\textcolor[HTML]{7035B7}{\theta}} (\textcolor[HTML]{A6662D}{\mathbf{y}}_H, \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H)$
+|         Compute gradients:
+|         $\frac{\partial \textcolor[HTML]{107591}{\mathcal{L}}_{\textcolor[HTML]{7035B7}{\theta}} (\textcolor[HTML]{A6662D}{\mathbf{y}}_H, \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H) }{\partial \textcolor[HTML]{7035B7}{\theta}} = \frac{1}{B}\sum_{j=1}^{N_b} \frac{\partial \textcolor[HTML]{107591}{\mathcal{L}}_{\textcolor[HTML]{7035B7}{\theta}}^j (\textcolor[HTML]{A6662D}{\mathbf{y}}_H, \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H) }{\partial \textcolor[HTML]{7035B7}{\theta}}$
+|         Update parameters:
+|         $\textcolor[HTML]{7035B7}{\theta}^{t+1} := \textcolor[HTML]{7035B7}{\theta}^{t} - \textcolor[HTML]{8D5DC5}{\alpha}\frac{\partial \textcolor[HTML]{107591}{\mathcal{L}}_{\textcolor[HTML]{7035B7}{\theta}} (\textcolor[HTML]{A6662D}{\mathbf{y}}_H, \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H) }{\partial \textcolor[HTML]{7035B7}{\theta}}$
+|     **end**
+| **end**
+
+Stochastic gradient optimisation
+:::
+
+where $\textcolor[HTML]{8D5DC5}{\lambda}$ is the hyper-parameter that determines the weight of each error term in the loss function. The {{< acr MSE first_use=false >}} in @eq-combined-mse-mae assigns greater weight to larger errors, making the model more sensitive to outliers. This can be beneficial when certain extreme errors should be penalized more heavily, such as when predicting demand during extreme weather events. On the other hand, the {{< acr MAE first_use=false >}} is less sensitive to outliers, allowing the model to focus on capturing overall trends rather than being overly influenced by aberrant data points [@chu2017net; @lago2021forecasting].
+
+We leveraged the Adam optimizer, a well-established gradient-based method for optimizing the parameter $\textcolor[HTML]{7035B7}{\theta}$ [@kingma2014adam] as illustrated in @alg-sgd. The cost function $\textcolor[HTML]{107591}{\mathcal{L}}(\textcolor[HTML]{7035B7}{\theta})$ is guaranteed to converge to the local optimum with proper initialization of $\textcolor[HTML]{7035B7}{\theta}$ and the choice of learning rate $\textcolor[HTML]{8D5DC5}{\alpha}$.
+
+### Performance Evaluation Methodology {#sec-sub-experiment-generic-arch}
+
+
+
+#### Dataset and performance metrics {#sec-sub-sec4-data-sets}
+
+The proposed generic {{< acr DNN first_use=false >}} architecture is tested on the {{< acr MLVS-PT first_use=false >}} a real-world {{< acr LV first_use=false >}} distribution dataset presented in @sec-back-overview-of-concepts. The historical dataset used in this experiment spans from March 2019 to September 2020, encompassing 1.5 years of net-load and solar irradiation data.
+
+To evaluate forecast accuracy, we employed two point-forecast metrics: {{< acr NRMSE first_use=false >}} and {{< acr MAE first_use=false >}} [@Tran_2020; @Koponen2020; @Alipour2020], as discussed in @sec-ss-metrics. The {{< acr NRMSE first_use=false >}} is a normalized metric for comparing models with different scales, while the {{< acr MAE first_use=false >}} measures the average magnitude of errors and is less sensitive to outliers.
+
+In practical applications, the {{< acr NRMSE first_use=false >}} can be normalized using various constants such as mean, standard deviation, interquartile range, and the difference between the maximum and minimum value (R). In this study, we opted for the difference between the maximum and minimum value (R) as the normalizing constant, which aligns with load forecasting problems where installed capacity serves as the reference. Calculating R involves determining the difference between the maximum and minimum values of the test set for each day, as the model is trained to produce a day-ahead forecast.
+
+#### Input features {#sec-sub-experiment-generic-arch-features}
+
+To generate accurate forecasts, the model utilizes various input features as illustrated in @fig-features. These include 30 minutes of historical net-load and {{< acr Ghi first_use=false >}} data. Additionally, an additional feature called $(LGhi_t)$ is created, which is derived from the net-load and solar irradiation signals. $(LGhi_t)$ combines net-load and irradiation in a single feature to emphasize the effects of radiation on the load profile. It is calculated as the difference between the net-load (NL) and {{< acr Ghi first_use=false >}} over a specific time (t to t+T) using the @eq-net-load-ghi:
+
+$$
+LGhi_{t:t+T} = NL_{t-T:t} - Ghi_{t:t+T}
+$$ {#eq-net-load-ghi}
+
+In addition to these features, sin and cosine-transformed exogenous time features are also used. These features include DAYOFWEEK, HOUR, WEEKDAY, WEEKEND, SATURDAY, and SUNDAY. Thus the model receives 96 data samples, corresponding to a sequence length (L), as input features to produce a one-day ahead forecast. The forecasting horizon (H) is 48 samples. To ensure consistent scaling, all features are normalized using min-max scaling to have a range between 0 and 1. The forecasted variable is also normalized using the same normalization strategy, but with a range of -1 to 1. This adjustment allows for better handling of negative net-load values. The exogenous time features are extracted using trigonometric transformations to capture the periodicity of each feature as discussed in @sec-chap-chapter3.
+
+::: {#fig-features layout="[[49,49]]"}
+![Domain Features](../figures/chapter-5/domain_features.svg)
+
+![Exogenous Features](../figures/chapter-5/exogenous_features.svg)
+
+Illustration of time-varying features used for net-load forecasting.
+:::
+
+#### Experiment description {#sec-subsub-performance-metric}
+
+To evaluate the performance of the proposed approach, we conducted a comprehensive benchmark against several well-established forecasting methods from the literature. As stated in @sec-sec-generic-arch, the generic {{< acr DNN first_use=false >}} encoder can be implemented using different {{< acr DNN first_use=false >}} architectures. Thus, we implemented three different {{< acr DNN first_use=false >}} encoders based on {{< acr MLP first_use=false >}} (MLP-Mixer), {{< acr GRU >}} (GRU-Mixer), and the UNET-Mixer, which utilizes a one-dimensional {{< acr CNN first_use=false >}} based on the U-Net architecture as proposed in [@FaustineUnet]. These implementations are then benchmarked against six alternatives: a naive forecasting model based on {{< acr SARIMA >}}, {{< acr SVR first_use=false >}} [@kaur_net_2016], {{< acr RF first_use=false >}} [@Muzumdar2021; @Huang2020; @Aprillia2021] and ARI-net. The hyper-parameters for the different models are summarised in @tbl-exp-two-params.
+
+| Parameters | Values |
+|:--|:--|
+| Dropout | $0.4$ |
+| Latent size | $64$ |
+| Head size | $4$ |
+| Num layer | $4$ |
+| Activation | ReLU |
+| SVR | kernel=rbf, $C=1$, $\gamma=auto$, $\epsilon=0.01$ |
+| RF | $n\_estimators=100$ |
+
+: Parameters {#tbl-exp-two-params tbl-colwidths="[37, 63]"}
+
+The {{< acr SARIMA first_use=false >}} is a traditional forecasting model based on a statistical model. The application of SVMs for additive net-load forecasting was previously proposed in [@kaur_net_2016], whereas RF represents a widely and high-performing conventional machine learning model for load forecasting [@Muzumdar2021; @Huang2020; @Aprillia2021]. AR-Net represents a family of forecasting models that combine traditional statistical and neural network models for time series modeling [@triebe2021neuralprophet].
+
+The models in this study were trained using the entire historical dataset spanning from March 2019 to September 2020. Specifically, we employ back-testing cross-validation, a standard out-of-sample strategy for evaluating time-series forecasting presented in @sec-sec2-data-partition.
+
+More precisely, we adopt 7-fold back-testing cross-validation with an expanding window, in which the initial historical period is set to at least 6 months and the fixed future time window is set to 2 months. The sliding window is extended by one month as we move forward in the time series. In each fold, a model is trained on 90% of the training window for 100 iterations and validated on the remaining 10%.
+
+### Results and discussion {#sec-subsub-geric-arch-result-disc}
+
+The experiment results are presented in @tbl-results, summarizing the average scores across seven folds. Notably, the proposed generic {{< acr DNN first_use=false >}} architecture exhibits superior performance, with a {{< acr NRMSE first_use=false >}} ranging between 0.07 and 0.08. Correspondingly, the {{< acr MAE first_use=false >}} falls within the 3.3 kW to 3.8 kW range, with the {{< acr MLP first_use=false >}} based generic architecture ({{< acr MLP first_use=false >}}-Mixer in @tbl-results) model demonstrating the lowest MAE and NRMSE. This highlights the effectiveness of the generic {{< acr DNN first_use=false >}} architecture featuring two encoders in predicting net-load demand, particularly in high {{< acr PV first_use=false >}} penetration.
+
+| Model | {{< acr MAE first_use=false >}}$.10^3$ | {{< acr NRMSE first_use=false >}} |
+|:--|:-:|:-:|
+| SARIMA | 31.94 $\pm$ 23.85 | 0.49 $\pm$ 0.27 |
+| AR-Net | 5.12 $\pm$ 0.79 | 0.11 $\pm$ 0.02 |
+| SVR | 5.50 $\pm$ 0.86 | 0.12 $\pm$ 0.01 |
+| RF | 5.03 $\pm$ 0.56 | 0.11 $\pm$ 0.01 |
+| GRU | 3.81 $\pm$ 0.20 | 0.08 $\pm$ 0.01 |
+| {{< acr MLP first_use=false >}}-Mixer | $\pm$ 0.16 | $\pm$ 0.01 |
+| {{< acr GRU first_use=false >}}-Mixer | 3.57 $\pm$ 0.18 | 0.08 $\pm$ 0.01 |
+| UNET-Mixer | 3.47 $\pm$ 0.20 | 0.08 $\pm$ 0.01 |
+
+: Experiment results {#tbl-results tbl-colwidths="[29, 38, 32]"}
+
+Although the performance difference between generic {{< acr DNN first_use=false >}} architecture and other models, such as {{< acr RF first_use=false >}} and {{< acr GRU first_use=false >}}, is relatively modest,it suggests potential for improvement in the proposed architecture.
+
+## MLP-based Simple and Efficient Architecture {#sec-sec-scalbel-mlp-arch}
+
+Building upon the success of {{< acr DNN first_use=false >}} architecture with {{< acr MLP first_use=false >}} encoder encoders for point forecasting, this section investigates the possibility of leveraging {{< acr MLPF first_use=false >}} exclusively within the architecture. Our objective is to achieve comparable performance while reducing architectural complexity.
+
+To this end, we introduce the {{< acr MLPF first_use=false >}}, a simple and efficient architecture for providing point forecasting as shown in @fig-mlp-arch. The {{< acr MLPF first_use=false >}} architecture prioritizes simplicity and efficiency for point forecasting by minimizing model complexity while effectively capturing long-term trends from the input features.
+
+::: {#fig-mlp-arch layout="[[32,42]]"}
+![MLP-architecture](../figures/chapter-5/MLP-scalable-arch.svg){#fig-mlp-encoder}
+
+![MLP-block](../figures/chapter-5/MLP-encoders.svg){#fig-mlp-block}
+
+A proposed scalable MLP-based forecasting architecture with two encoders and a decoder. (a) The overall MLP based hierarchical architecture. (b) The MLP block.
+:::
+
+The {{< acr MLPF first_use=false >}} architecture comprises various blocks constructed using {{< acr FFN first_use=false >}}, input normalization, and embedding blocks (@fig-mlp-arch). The input normalization and embedding blocks are used to normalize the input features and enhance the {{< acr FFN first_use=false >}} based encoders in capturing the sequence order of the time-series signal, which is vital in time-series forecasting [@Jianlin2021; @Haixu2021].
+
+The embedding block is optional and is designed to ensure that {{< acr FFN first_use=false >}}-based encoders adequately capture the temporal order of time-series sequences [@Jianlin2021; @Haixu2021]. Ultimately, this allows {{< acr MLP first_use=false >}} to learn context-dependent feature representations and, consequently, enhances long-term forecasting by capturing trends. Specifically we implement two embending strategies {{< acr PoE >}} and {{< acr RoPE >}}.
+
+The {{< acr PoE first_use=false >}} is commonly used in transformer models to inject information about the position of tokens in a sequence [@vaswani2017attention]. However, in our case, we use it to capture the order and spacing of time steps in time series data rather than token positions. Specifically, we apply sine and cosine functions to assign unique positional encodings to each time step. This method generates a distinctive representation for each time point by combining sine and cosine functions at different frequencies, as defined by:
+
+$$
+p_{i,2j} = \sin\left(\frac{1}{10000^{2j/d}}\right)
+$$ {#eq-ch4-7}
+
+$$
+p_{i,2j+1} = \cos\left(\frac{1}{10000^{2j/d}}\right)
+$$ {#eq-ch4-8}
+
+Thus, given input $x$, the {{< acr PoE first_use=false >}} of $x$ is computed as:
+
+$$
+\textcolor[HTML]{107591}{\mathrm{PoE}}(\textcolor[HTML]{A6662D}{x}) = \textcolor[HTML]{107591}{\mathrm{ReLU}}\left(\textcolor[HTML]{107591}{\mathrm{Conv1D}}(\textcolor[HTML]{A6662D}{x})\right) + [p_{i,2j}, p_{i,2j+1}]
+$$ {#eq-ch4-9}
+
+On the other hand, {{< acr RoPE first_use=false >}} utilizes a rotation matrix to convey absolute positional information while offering flexibility in sequence length [@su2024roformer]. It encodes absolute positional information with a rotation matrix and naturally incorporates explicit relative position dependency in self-attention formulation.
+
+The input normalization and embedding block is followed by two input encoders: historical features encoder $g(\textcolor[HTML]{A6662D}{\mathbf{x}}_L; \textcolor[HTML]{7035B7}{\theta})$ and future covariates encoder $h(\textcolor[HTML]{A6662D}{\mathbf{c}}_H; \textcolor[HTML]{7035B7}{\theta})$ The two encoders comprised a set of {{< acr FFN first_use=false >}}, $\mathrm{BatchNorm}$ and non-linear activation function as illustrated in @fig-mlp-encoder. The $\textcolor[HTML]{107591}{g_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L)$ takes in the lagged inputs features $\textcolor[HTML]{A6662D}{\mathbf{x}}_{L}$ to produce a feature representation $\textcolor[HTML]{107591}{\phi}(f)$ while $h(\textcolor[HTML]{A6662D}{\mathbf{c}}; \textcolor[HTML]{7035B7}{\theta})$ takes in the time-varying a priori known future covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_{H}$ and produces a feature representation $\textcolor[HTML]{107591}{\phi}(h)$. such that:
+
+$$
+\textcolor[HTML]{107591}{\phi}(g)=\textcolor[HTML]{107591}{g_{\textcolor[HTML]{7035B7}{\theta}}}\left(\textcolor[HTML]{107591}{\mathrm{E}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L)\right) 
+$$
+
+$$
+\textcolor[HTML]{107591}{\phi}(h)=\textcolor[HTML]{107591}{h_{\textcolor[HTML]{7035B7}{\theta}}}\left(\textcolor[HTML]{107591}{\mathrm{E}}(\textcolor[HTML]{A6662D}{\mathbf{c}}_H)\right)
+$$ {#eq-ch4-10}
+
+where $\textcolor[HTML]{107591}{\mathrm{E}}(\textcolor[HTML]{A6662D}{\mathbf{x}}; \textcolor[HTML]{7035B7}{\theta}) = \textcolor[HTML]{107591}{\mathrm{Dropout}}\left[\mathrm{Emb}(\mathrm{LayerNorm}(\textcolor[HTML]{A6662D}{\mathbf{x}})\right]$.
+
+Unlike the generic {{< acr DNN first_use=false >}} architecture presented in @sec-sec-generic-arch, the {{< acr MLPF first_use=false >}} implements three different approaches to form a unified feature representation $\textcolor[HTML]{107591}{\phi}(fh)$ from the two encoders: the multi-head attention (ATT), additional (ADD), and weighted summation (WTA). Multi-head attention uses an attention mechanism to combine the two feature representations. This enables the model to attend to different parts of feature representation, thereby encoding multiple relationships between the learned feature representations. Specifically, we use multi-head attention to attend information from past-feature inputs $\textcolor[HTML]{107591}{\phi}(f)$ and future covariate inputs $\textcolor[HTML]{107591}{\phi}(h)$, where $\textcolor[HTML]{107591}{\phi}(h)$ is the query, and $\textcolor[HTML]{107591}{\phi}(g)$ is the key and value.
+
+The direct addition (ADD) simply adds the two feature representations to create a cohesive feature representation such that:
+
+$$
+\textcolor[HTML]{107591}{\phi}(fh) = \textcolor[HTML]{107591}{\phi}(g) + \textcolor[HTML]{107591}{\phi}(h)
+$$ {#eq-ch4-11}
+
+This approach is straightforward and computationally efficient. Surprisingly, this approach outperformed the use of multihead attention. This outcome aligns with the findings in [@zeng2022transformers], demonstrating that complex modules like attention can negatively impact model performance in time-series forecasting. In the last case, we modeled $\textcolor[HTML]{107591}{\phi}(fh)$ as a weighted combination of the two feature representations:
+
+$$
+\textcolor[HTML]{107591}{\phi}(fh) = \textcolor[HTML]{107591}{\phi}(g)  \cdot \beta + \textcolor[HTML]{107591}{\phi}(h)\cdot (1-\beta)
+$$ {#eq-ch4-12}
+
+This approach is inspired by exponential smoothing, which combines historical and future targets to generate a forecast. $\beta\in [0, 1]$ is the smoothing factor given by:
+
+$$
+\beta = \sigma\left( \textcolor[HTML]{107591}{\mathrm{FFN}}([\textcolor[HTML]{107591}{\phi}(g), \textcolor[HTML]{107591}{\phi}(h)])\right)
+$$ {#eq-ch4-13}
+
+$\sigma(x)$ is the sigmoid function defined as: $$\sigma(x) = \frac{1}{1 + e^{-x}}$$
+
+The final decoder layer remains unchanged from the generic architecture and consists of three FFN layers, as shown in @fig-generic-encoder. It takes in the attention feature representation $\textcolor[HTML]{107591}{\phi}(fh)$ to produce the forecast $\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H = \textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_L, \textcolor[HTML]{A6662D}{\mathbf{c}}_T)$, such that:
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}_H  = \textcolor[HTML]{107591}{\mathrm{Decoder}}(\textcolor[HTML]{107591}{\phi}(fh))
+$$ {#eq-ch4-14}
+
+### Training procedure and hyper-parameter search {#sec-sec-scalable-mlpf-training}
+
+Similar to the generic architecture presented in @sec-sec-generic-arch, the scalable MLP forecasting architecture is trained by minimizing both {{< acr MAE first_use=false >}} and {{< acr MSE first_use=false >}} defined in @eq-combined-mse-mae. However, training neural networks requires performing a hyperparameter search to find the optimal hyperparameters that result in the best model performance [@optuna_2019]. Setting these hyperparameters is often time-consuming, requiring expertise and extensive trial-and-error [@Smith2018ADA]. To address this challenge, we implemented automatic hyperparameter optimization using the Optuna framework [@optuna_2019]. The implemented hyperparameter search provides a mechanism to stop underperforming trials early in the optimization process, saving time and effort.
+
+### Performance Evaluation Methodology {#sec-subsub-eval-method-mlpf}
+
+
+
+#### Datasets and performance metrics
+
+The experiment assesses the proposed approach using two real-world substation datasets. In conjunction with the {{< acr MLVS-PT first_use=false >}} outlined in @sec-sub-experiment-generic-arch, the {{< acr SPS-UK first_use=false >}}[@Borghini2021] is employed. The {{< acr SPS-UK first_use=false >}} integrates distribution network demand, {{< acr PV first_use=false >}} generation, and weather information for a primary substation situated in Plymouth, UK, as described in @sec-back-overview-of-concepts
+
+To quantify forecasting performance, the two metrics {{< acr MAPE first_use=false >}} and {{< acr NRMSE first_use=false >}} presented in @sec-sub-experiment-generic-arch are used. In addition to these two metrics, we include {{< acr NBIAS first_use=false >}} to quantify forecasting bias [@chu2017net]. In real-world applications, going beyond traditional forecasting metrics and assessing the forecasting models’ computational efficiency is crucial. This becomes especially important when limited resources or real-time decision-making scenarios are involved. In this sense, it is possible to determine the practicality of implementing these models in real-world scenarios by evaluating the trade-off between computational efficiency and forecasting performance. As such, we also assess the time required to make a prediction (inference time) for each model.
+
+In addition to these forecasting metrics, it is important to determine whether the differences observed between forecasting models are statistically significant. We use the {{< acr DM first_use=false >}} test to address this limitation as discussed in @sec-sec-statistical-test.
+
+Following the experimental setup outlined in @sec-sub-experiment-generic-arch, we used 10-fold back-testing cross-validation with an expanding window and reported the average results across the folds. This approach provides more robust and generalizable conclusions about the model’s performance. Specifically, the initial historical period was set to a minimum of 12 months, and the fixed future time window was set to 6 months. The sliding window was then extended by one month as we progressed through the time series. In each fold, a model was trained on 90% of the training window for 100 iterations and validated on the remaining 10%. Similar to @sec-sub-experiment-generic-arch, the model was trained to generate a one-day forecast based on data from the previous two days.
+
+#### Experiment description
+
+We conducted four experiments to comprehensively evaluate the {{< acr MLPF first_use=false >}} model. The primary focus of the first experiment was to optimize the {{< acr MLPF first_use=false >}} forecasting architecture by analyzing the impact of two critical design choices.
+
+The first design choice involved different methods of combining outputs from the two encoders to improve forecasting performance. We examined the influence of {{< acr ATTN >}}, {{< acr ADD >}}, and {{< acr WTA >}} methods for combining encoder outputs. The second design choice is to assess the effectiveness of different methods for encoding positional information in net-load forecasting. We evaluated the effectiveness of {{< acr PoE first_use=false >}} and {{< acr RoPE first_use=false >}} techniques.
+
+To this end, we established nine forecasting models, each incorporating a unique combination of embedding types (None, {{< acr PoE first_use=false >}} and {{< acr RoPE first_use=false >}}) and the three feature combination strategies: ATTN, ADD, and WTA. These models were trained for 50 iterations on the SPS-UK and MLVS-PT datasets using 10-fold backtesting cross-validation.
+
+In the second experiment, we assessed the {{< acr MLPF first_use=false >}} approach’s performance in both short-and long-term forecasting. The performance was evaluated for forecasting horizons $H \in { 2, 24, 48, 240, 336 }$, ranging from 1 hour to 7 days, representing very short to medium-term forecasting. In each horizon we trained {{< acr MLPF first_use=false >}} to produce a forecast with $H$ horizon. Additionally, the impact of input look-back window sizes $L \in { 48, 96, 144, 192, 336, 384, 432}$ for medium-term forecasting (H=336), corresponding to seven days. For this experiment the {{< acr MLPF first_use=false >}} was trained to produce a seven days forecast. Mirroring the approach of Experiment 1, each model was trained on the {{< acr MLVS-PT first_use=false >}} dataset for 50 iterations using a back-testing cross-validation strategy.
+
+The third experiment evaluated the effectiveness of {{< acr MLPF first_use=false >}} in providing short-to-medium-term forecasting using a recursive strategy. In this approach, forecasts for the horizon $H$ are made one step at a time, with each predicted value being used as an input for forecasting the next time step. For the recursive approach to be effective, it is crucial to have an accurate initial model, as any errors in the initial prediction can propagate and lead to inaccuracies in subsequent predictions. Therefore, we first trained the {{< acr MLPF first_use=false >}} model to produce a day-ahead forecast corresponding to a 48-hour horizon on the {{< acr MLVS-PT first_use=false >}} dataset using a back-testing cross-validation strategy with an expanding window. Subsequently, following the methodology of [@Hansika2022], we evaluated the resulting model to produce k-days ahead forecasts recursively, where $k \in {2, 3, 4, 5, 6, 7}$.
+
+Finally, in the last experiment, we compared {{< acr MLPF first_use=false >}}’s performance against various well-established and state-of-the-art forecasting models as summarised in @tbl-benchmark-models.
+
+| **Category** | **Model** | **Description** |
+|:--|:--|:--|
+| Baseline | S-Naive | Naive seasonal model [@hewamalage_forecast_2022]. |
+| Statistical | MTL | Multiple Seasonal-Trend decomposition using LOESS with ARIMA [@bandara2021mstl]. |
+| Traditional ML | CAT | CatBoost, a gradient boosting library [@dorogush2018catboost]. |
+|  | RF | Random Forest model [@Huang2020]. |
+| DNN-based | NBEATS | Deep stack of fully connected layers with backward and forward residual links. Basis expansion for modeling non-linear relationships [@oreshkin2019n]. |
+|  | NHITS | Hierarchical interpolation and multi-rate data sampling for short and long-term effects [@challu2022n]. |
+|  | LSTM | Long Short-Term Memory networks, excel at capturing temporal dependencies [@9292948]. |
+|  | TimesNet | CNN-based model decomposing temporal patterns into intraperiod and interperiod variations using a 1D-to-2D transformation [@haixu2022n]. |
+|  | PatchTST | Transformer-based model for multivariate time series, using patching and channel independence [@yuqi2023n]. |
+|  | FEDformer | Transformer-based model for long-term forecasting, separating different frequency components [@zhou2022fedformer]. |
+
+: Summary of Forecasting Models {#tbl-benchmark-models tbl-colwidths="[27, 18, 55]"}
+
+This selection includes a simple baseline model, three statistical models, three traditional {{< acr ML first_use=false >}} models, and four {{< acr DNN first_use=false >}} models. The baseline model is a naive seasonal model (S-Naive) [@hewamalage_forecast_2022]. The statistical models the Multiple Seasonal-Trend decomposition using LOESS (MTL) [@bandara2021mstl]. We specifically utilized the StatsForecast^[https://www.nixtla.io/] implementation for baseline and statistical models. Along with these statistical models, a Linear Regression Model (L-REG) and two popular tree-boosting machine learning models, namely CatBoost (CAT)[@dorogush2018catboost] and {{< acr RF first_use=false >}} [@Huang2020], were also included in the comparison. Additionally, six state-of-the-art {{< acr DNN first_use=false >}}-based forecasting models were considered, namely, {{< acr NBEATS first_use=false >}}[@oreshkin2019n], {{< acr NHITS first_use=false >}} [@challu2022n], {{< acr LSTM first_use=false >}}, {{< acr TimesNet first_use=false >}},{{< acr PatchTST first_use=false >}} [@Yuqietal-2023-PatchTST] and {{< acr FEDformer first_use=false >}} [@pmlr-v162-zhou22g].
+
+{{< acr NBEATS first_use=false >}} and {{< acr NHITS first_use=false >}} are simple architectures based on {{< acr MLP first_use=false >}}s similar to {{< acr MLPF first_use=false >}} and have shown competitive performance at lower computational costs. The {{< acr NBEATS first_use=false >}} model utilizes a deep stack of fully connected layers with backward and forward residual links. It also employs a basis expansion method to augment data for modeling non-linear relationships [@oreshkin2019n]. {{< acr NHITS first_use=false >}}, on the other hand, leverages novel hierarchical interpolation and multi-rate data sampling techniques to learn short and long-term effects. This enables comprehensive predictions by combining forecasts from different scales [@challu2022n].
+
+{{< acr LSTM first_use=false >}} have become the *de facto* {{< acr DNN first_use=false >}} architecture for power demand forecasting [@9292948]. {{< acr LSTM first_use=false >}} excels at capturing the temporal dependencies within sequential data, making them well-suited for tasks like time series analysis and forecasting [@hansika2019n]. {{< acr TimesNet first_use=false >}},{{< acr PatchTST first_use=false >}}, and {{< acr FEDformer first_use=false >}} are recent state-of-the-art models based on CNNs and transformers, respectively. {{< acr TimesNet first_use=false >}} is a {{< acr CNN first_use=false >}}-based time series model designed to tackle complex temporal patterns in time series data by decomposing them into intraperiod (within-period) and interperiod (between-period) variations. It achieves this through a novel 1D-to-2D transformation based on multiple periods, enabling efficient modeling of temporal variations at different scales and across periods using 2D kernels [@haixu2022n].
+
+On the other hand, {{< acr PatchTST first_use=false >}} is a transformer-based model for multivariate time series forecasting. It uses patching and channel independence techniques to segment the time series into subseries-level patches and ensure each channel represents a single univariate time series. This design improves accuracy, retains local semantic information, and reduces computation and memory usage. {{< acr PatchTST first_use=false >}} has demonstrated superior performance in long-term forecasting compared to other Transformer-based models [@yuqi2023n].
+
+Like {{< acr PatchTST first_use=false >}}, the {{< acr FEDformer first_use=false >}} is a transformer-based architecture designed for long-term series forecasting. It incorporates a decomposed architecture that separates the modeling of different frequency components in the time series. This helps to improve the accuracy of long-term predictions [@zhou2022fedformer].
+
+To ensure model similarity while mitigating potential biases, we implemented automatic hyperparameter optimization for each model using the Optuna framework [@optuna_2019]. The optimization process involves conducting 50 trials over 50 iterations. The search space for each model’s hyper-parameter is tabulated in @tbl-hyper-param.
+
+### Results and discussion
+
+#### Experiment 1: Impact of design choice
+
+The primary focus of this experiment was to assess the influence of two critical design choices in {{< acr MLPF first_use=false >}} on forecasting performance. Specifically, we investigated how different methods for combining outputs from the two encoders and the type of input embedding impact forecasting performance. The obtained results are presented in @fig-embendingmodel-design and @fig-statistical-significance.
+
+Regarding the impact of input embedding, our analysis demonstrated that input embedding slightly increased forecasting performance compared to the ‘None’ baseline (without embedding). Our analysis demonstrated that input embedding slightly increased forecasting performance compared to the ’None’ baseline (without embedding). As illustrated in @fig-pt-comb-mae-avg, {{< acr RoPE first_use=false >}} garnered somewhat higher scores in the {{< acr SPS-UK first_use=false >}} dataset. Notably, PoE secured a slight performance edge in the {{< acr MLVS-PT first_use=false >}} dataset as illustrated in @fig-pt-comb-mae-avg. The p-value obtained for {{< acr PoE first_use=false >}}, shown in @fig-pt-dm-test, is significantly lower than 0.05 compared to None and {{< acr RoPE first_use=false >}}, indicating a statistically significant result.
+
+::: {#fig-embendingmodel-design layout="[[40,40]]"}
+![{{< acr SPS-UK first_use=false >}}-{{< acr MAE first_use=false >}}](../figures/chapter-5/UK_Emb-Type_mae_overall.svg){#fig-uk-comb-mae-avg}
+
+![{{< acr MLVS-PT first_use=false >}}-{{< acr MAE first_use=false >}}](../figures/chapter-5/PT_Emb-Type_mae_overall.svg){#fig-pt-comb-mae-avg}
+
+MLPF model design results in MAE for the two datasets SPS-UK and MLVS-PT with diverse embedding and feature combinations.
+:::
+
+Interestingly, {{< acr RoPE first_use=false >}} did not significantly outperform the ’None’ approach in both datasets as shown in @fig-pt-dm-test and @fig-uk-dm-test. The statistical significance test in @fig-uk-dm-test reveals a p-value of 0.052 for {{< acr RoPE first_use=false >}}, close to the commonly used significance level of 0.05. This suggests moderate evidence against the null hypothesis but insufficient to reach conventional statistical significance. These findings imply that input embedding can enhance forecasting performance, but its effectiveness is not universally observed; the specific dataset and the type of embedding used significantly influence its effectiveness. Therefore, it is important to evaluate input embedding on a case-by-case basis.
+
+::: {#fig-statistical-significance layout="[[22,22,22,22]]"}
+![{{< acr SPS-UK first_use=false >}} {{< acr DM first_use=false >}}](../figures/chapter-5/UK_addition-comb_DM_test_model.svg){#fig-uk-dm-test}
+
+![{{< acr MLVS-PT first_use=false >}} {{< acr DM first_use=false >}}](../figures/chapter-5/PT_addition-comb_DM_test_model.svg){#fig-pt-dm-test}
+
+![{{< acr SPS-UK first_use=false >}} {{< acr DM first_use=false >}}](../figures/chapter-5/UK_None_DM_test_model.svg){#fig-uk-dm-test-comb}
+
+![{{< acr MLVS-PT first_use=false >}} {{< acr DM first_use=false >}}](../figures/chapter-5/PT_None_test_model.svg){#fig-pt-dm-test-comb}
+
+MLPF model design statistical sigificance results on SPS-UK and MLVS-PT. (a) & (d) different embeddings with additional feature combinations, (c) & (d) statistical test results for various feature combination strategies without input embedding.
+:::
+
+Finally, we investigated the effectiveness of three techniques for combining feature representations: multi-head attention (ATTN), simple addition (ADD), and weighted sum (WTA). As depicted in @fig-pt-comb-mae-avg and @fig-pt-comb-mae-avg, ADD and WTA consistently outperformed ATTN across both datasets and embedding types. In {{< acr MLVS-PT first_use=false >}} dataset, ADD achieved an average {{< acr MAE first_use=false >}} reduction of 17.7% compared to ATTN, while WTA achieved a 17.5% reduction (data from @fig-pt-comb-mae-avg). Similarly, in {{< acr SPS-UK first_use=false >}} dataset, ADD and WTA achieved respective {{< acr MAE first_use=false >}} reductions of 20% compared to ATTN as illustrated in @fig-uk-comb-mae-avg).
+
+These findings suggest that, while complex techniques like attention offer theoretical advantages, more straightforward methods like ADD and WTA can lead to comparable or even superior performance in practice. This implies that adopting complex approaches like attention may not always be necessary and could even introduce unnecessary computational overhead. Statistical analysis presented in @fig-pt-dm-test-comb and @fig-uk-dm-test-comb confirms these observations. Both ADD and WTA exhibit statistically significant (p-value $\leq$ 0.05) improvements over ATTN in both datasets. Interestingly, the p-value between ADD and WTA exceeds the typical significance threshold of 0.05 in both datasets, indicating no statistically significant difference in performance. While both methods outperform ATTN, they appear to achieve comparable results on average.
+
+#### Experiment 2: Trade-off between very short and medium term forecasting
+
+The second experiment evaluated the performance of the {{< acr MLPF first_use=false >}} approach in both short- and long-term forecasting. Performance was assessed for forecasting horizons $H \in { 2, 24, 48, 240, 336 }$, which range from 1 hour to 7 days, thereby encompassing very short- to medium-term forecasting. Additionally, the impact of varying input look-back window sizes was examined. Experiments were conducted with $L \in { 48, 96, 144, 192, 336, 384, 432}$ for medium-term forecasting ( H = 336 ), corresponding to a seven-day period. The obtained results are depicted in @fig-horiozn-mae, @fig-horizon-nbias and @fig-context-mae
+
+@fig-horiozn-mae shows {{< acr NRMSE first_use=false >}} results for the MLPF net-load forecasting model of various forecast horizons with different context windows.
+
+![NRMSE results for the MLPF net-load forecasting model across various forecast horizons with different context windows and different seasons of the year.](../figures/chapter-5/PT_Horizon_nrmse.svg){#fig-horiozn-mae width="100%"}
+
+The results from @fig-horiozn-mae highlight the proficiency of the MLPF model in delivering accurate forecasts within very short to medium-term horizons, ranging from one hour to seven days, with an average {{< acr NRMSE first_use=false >}} score falling between 0.03 and 0.08. The observed slight decline in {{< acr NRMSE first_use=false >}} scores with an increasing forecasting horizon implies the general ease of predicting short-term trends compared to medium to long-term trends. Despite this, the MLPF model remains competitive, maintaining an {{< acr NRMSE first_use=false >}} score below 0.1, equivalent to a forecasting accuracy of 90%.
+
+The variation in {{< acr NRMSE first_use=false >}} scores across different seasons is noteworthy, with autumn and winter consistently displaying higher {{< acr NRMSE first_use=false >}} values than spring and summer. This variance suggests that the model may face more challenges in accurately forecasting net-load during autumn and winter. Several factors, such as increased heat demands in these colder seasons, contribute to this difficulty and potentially higher variability in PV production. In contrast, during spring and summer, higher and more constant availability of solar energy offsets the demand for heating, contributing to lower {{< acr NRMSE first_use=false >}} values.
+
+![NBIAS results for the MLPF net-load forecasting model across various forecast horizons with different context windows and different seasons of the year.](../figures/chapter-5/PT_Horizon_nbias.svg){#fig-horizon-nbias width="90%"}
+
+@fig-horizon-nbias illustrates the {{< acr NBIAS first_use=false >}} for various forecast horizons and seasons. The {{< acr NBIAS first_use=false >}} tends to be closer to 0 for very short horizons and deviates further for medium horizons. It averages around 0.01 to 0.73 for short horizons between one hour and one day while exhibiting an increase from 2.58 to 5.59 for two days to seven days horizons. The results indicate the model performs well regarding bias for shorter forecasting horizons, as the {{< acr NBIAS first_use=false >}} falls within an acceptable range. This suggests that the model does not consistently over or under-predict net-load for these timeframes.
+
+However, for medium horizons from two to seven days, the {{< acr NBIAS first_use=false >}} tends to become more positive in spring, winter, and summer and negative, particularly for autumn contexts. This suggests that the model may over or under-forecast net-load for these periods and seasons. These results align with the original expectations, as it is generally challenging to accurately predict net-load further into the future.
+
+![NRMSE results for the MLPF net-load forecasting model across various forecast context windows with different horizons and different seasons of the year](../figures/chapter-5/PT_Context_nrmse.svg){#fig-context-mae width="100%"}
+
+In terms of the context window, the study revealed that while {{< acr NRMSE first_use=false >}} remains generally stable for most horizons and window sizes ( @fig-horiozn-mae and @fig-context-mae), a slight decrease in {{< acr NRMSE first_use=false >}} is observed for the very short horizon of 2 days with an increasing context window as depicted in @fig-context-mae. Additionally, for horizons starting from 48 samples, equivalent to 1 day, there is a marginal improvement in {{< acr NRMSE first_use=false >}} as the context increases from 48, reaching a saturation point when the context window becomes slightly higher or equal to the horizon.
+
+This finding implies that for short horizons, the model may heavily rely on capturing immediate historical patterns to make accurate predictions. As such, the most relevant information for prediction might be within a smaller window closer to the prediction time. Consequently, including less relevant data points from further back in time could dilute the signal and increase {{< acr NRMSE first_use=false >}}. Thus, our study reveals that a context window $L$ equal to or slightly larger than the forecasting horizon $H$ is adequate for achieving accurate forecasting performance.
+
+::: {#fig-forecasting-horizon-mlpf layout="[[30,30,30],[35,55],[90],[90]]"}
+![1 Hour](../figures/chapter-5/context_48_horizon_2_short_long.svg){#fig-1h-horizon}
+
+![6 hours](../figures/chapter-5/context_48_horizon_12_short_long.svg){#fig-6h-horizon}
+
+![12 hours](../figures/chapter-5/context_48_horizon_24_short_long.svg){#fig-12h-horizon}
+
+![1 days](../figures/chapter-5/context_96_horizon_48_short_long.svg){#fig-1d-horizon}
+
+![2 days](../figures/chapter-5/context_144_horizon_96_short_long.svg){#fig-2d-horizon}
+
+![4 days](../figures/chapter-5/context_336_horizon_192_short_long.svg){#fig-4d-horizon}
+
+![7 days](../figures/chapter-5/context_336_horizon_336_short_long.svg){#fig-7d-horizon}
+
+Illustration very short to mideium forecast produced by MLPF model
+:::
+
+#### Experiment 3: ARI
+
+In the third experiment, we evaluated the effectiveness of {{< acr MLPF first_use=false >}} in providing short- to medium-term forecasting recursively. The results of this experiment are summarized in @fig-forecasting-ari-mlpf. The {{< acr MLPF first_use=false >}} model achieves competitive {{< acr NRMSE first_use=false >}} scores (below 0.08) on average for {{< acr ARI >}} with forecast horizons of up to one week.
+
+::: {#fig-forecasting-ari-mlpf layout="[[30,30,30]]"}
+![{{< acr MAE first_use=false >}}](../figures/chapter-5/PT_K_mae_ARI_overal.svg){#fig-ari-mae}
+
+![{{< acr NBIAS first_use=false >}}](../figures/chapter-5/PT_K_nbias_ARI_overal.svg){#fig-ari-nbias}
+
+![{{< acr NRMSE first_use=false >}}](../figures/chapter-5/PT_K_nrmse_ARI_overal.svg){#fig-ari-rmse}
+
+The results of an ARI forecast, where a model trained to produce half a day (24 horizon) forecast and a full day (48 horizon) forecast is used to predict future values for up to 7 days.
+:::
+
+Interestingly, the 24-hour and 48-hour horizon results are nearly identical for both {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}} scores. This similarity occurs because these metrics focus on the absolute magnitude of errors between predicted and actual values. Even if the forecasts show slight bias, {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}} might remain comparable if the error magnitudes are similar at both horizons.
+
+In contrast, the {{< acr NBIAS first_use=false >}} for the 24-hour horizon is slightly closer to zero than the 48-hour horizon, indicating a relatively lower bias. The {{< acr NBIAS first_use=false >}} metric precisely measures relative bias, the average difference between predicted and actual values, scaled by the standard deviation of the actual values. This lower relative bias at the 24-hour horizon suggests the forecasts are more reliable in avoiding systematic overestimation or underestimation.
+
+Secondly, as expected in time series forecasting, we observe a slight increase in {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}} as the forecast horizon increases. This reflects the incredible difficulty in accurately predicting values further into the future. Still, this result implies that the {{< acr MLPF first_use=false >}} can learn a well-calibrated day-ahead forecast that could be leveraged for {{< acr ARI first_use=false >}}.
+
+#### Experiment 4: Benchmark {#sec-sec-mlpf-exp4-benchmark}
+
+The results of this experiment are shown in @fig-pt-benchmark and @fig-uk-benchmark, which show the comparison of our {{< acr MLPF first_use=false >}} model with state-of-the-art {{< acr DNN first_use=false >}}-based models, conventional machine learning, statistical approaches, and the naive model.
+
+We observe that the proposed {{< acr MLPF first_use=false >}} model performs better than most of the other models on both datasets according to the {{< acr NRMSE first_use=false >}} and {{< acr MAE first_use=false >}} metrics. For example, on the {{< acr MLVS-PT first_use=false >}} dataset, the {{< acr MLPF first_use=false >}} model has an {{< acr NRMSE first_use=false >}} of 0.06 (ref @fig-pt-nrmse-benchmark) and {{< acr MAE first_use=false >}} (ref @fig-pt-mae-benchmark) of 3.99, which are lower than all other models. Similarly, on the {{< acr SPS-UK first_use=false >}} dataset, the {{< acr MLPF first_use=false >}} model has an {{< acr NRMSE first_use=false >}} of 0.09 as shown in @fig-uk-nrmse-benchmark which is lower than all of the other models, and an MAE of 0.36 (see @fig-pt-mae-benchmark), which is lower than all of the other models.
+
+::: {#fig-pt-benchmark layout="[[40,40]]"}
+![{{< acr MAE first_use=false >}}](../figures/chapter-5/PT_bencmark_mae.svg){#fig-pt-mae-benchmark}
+
+![{{< acr NRMSE first_use=false >}}](../figures/chapter-5/PT_bencmark_nrmse.svg){#fig-pt-nrmse-benchmark}
+
+MLVS-PT dataset benchmark resultsThe y-axis is scaled between 0 and 10KW for MAE and between 0 to 0.20, omitting excessively large values for outliers in some models
+:::
+
+In contrast to its close competitors, the {{< acr MLPF first_use=false >}} model exhibits notable and consistent enhancements across both {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}} datasets. On the {{< acr MLVS-PT first_use=false >}} dataset, the {{< acr MLPF first_use=false >}} model’s {{< acr NRMSE first_use=false >}} demonstrates a 14% improvement over {{< acr TimesNet first_use=false >}}, {{< acr NBEATS first_use=false >}}, {{< acr NHITS first_use=false >}}, and {{< acr FEDformer first_use=false >}} and surpasses other baselines by over 30%. Similarly, the {{< acr SPS-UK first_use=false >}} dataset showcases an 18% improvement compared to {{< acr NBEATS first_use=false >}}, {{< acr TimesNet first_use=false >}}, and {{< acr FEDformer first_use=false >}}, exceeding other baselines by more than 35%.
+
+::: {#fig-uk-benchmark layout="[[40,40]]"}
+![{{< acr MAE first_use=false >}}](../figures/chapter-5/UK_bencmark_mae.svg){#fig-uk-mae-benchmark}
+
+![{{< acr NRMSE first_use=false >}}](../figures/chapter-5/UK_bencmark_nrmse.svg){#fig-uk-nrmse-benchmark}
+
+Benchmark results for SPS-UK dataset. The y-axis is scaled between 0 and 2MW for MAE and between 0 to 0.50, omitting excessively large values for outliers in some models
+:::
+
+To gain further insights on the superior performance of the {{< acr MLPF first_use=false >}}, we analyze the statistical significance presented in @fig-dm-mlpf. The analysis reveals that the forecasts generated by the {{< acr MLPF first_use=false >}} exhibit statistically significant superiority compared to all other benchmark models in the two datasets. Furthermore, the results highlight that the {{< acr MLP first_use=false >}}-based model, specifically the {{< acr NBEATS first_use=false >}}, displays statistically substantial superiority over other benchmark model models in the two datasets. These results emphasize the potential of {{< acr MLP first_use=false >}}-based on enhancing net-load forecasting capabilities.
+
+::: {#fig-dm-mlpf layout="[[40,40]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-5/PT_DM_test_model.svg){#fig-mlpf-dm-pt}
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-5/UK_DM_test_model.svg){#fig-mlpf-dm-uk}
+
+Statical significance test results for MLPF in comparison to baselines.
+:::
+
+Finally, to comprehensively evaluate the computational efficiency of our proposed approach, we conducted a thorough comparison against ten different baselines. Our evaluation encompassed the computational inference time, considering its trade-off with forecasting performance.
+
+::: {#fig-computational-mlpf layout="[[30,30,30]]"}
+![Inference-speed](../figures/chapter-5/PT_inference_speed.svg){#fig-mlpf-inference-speed}
+
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-5/PT_test_speed_mae.svg){#fig-mlpf-inference-speed-mae-pt}
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-5/UK_test_speed_mae.svg){#fig-mlpf-inference-speed-mae-uk}
+
+Computational Performance Comparison (Experiment 2).(a) Comparison of inference speed for various models on MLVS-PT.(b) Trade-off between inference speed and performance for MLVS-PT. (c) Trade-off between inference speed and performance for SPS-UK.
+:::
+
+As depicted in @fig-computational-mlpf, the results (@fig-mlpf-inference-speed) demonstrate that the proposed {{< acr MLPF first_use=false >}} exhibited a remarkably short inference time of approximately 12 ms for a 6-month forecasting horizon. This is comparable to the S-Naive and MSTL statistical baselines, which achieve inference times of about 1 ms and 5 ms. The results indicate the computational efficiency of {{< acr MLPF first_use=false >}} and its suitability for real-time forecasting applications. Furthermore, we observed that our {{< acr MLPF first_use=false >}} approach significantly outperformed conventional machine learning methods such as L-REG and RF, which require inference times ranging from 30 ms to 500 ms.
+
+Additionally, we observed that it demonstrated a much shorter inference speed compared to other state-of-the-art models, both conventional machine learning such as CAT ($99.0 \% \downarrow$), {{< acr MLP first_use=false >}} based models such as {{< acr NBIAS first_use=false >}} and {{< acr NHITS first_use=false >}} which take between 15 s and 16 s to produce inference. Furthermore, it exhibited over 300 times faster inference than other {{< acr DNN first_use=false >}} models such as {{< acr LSTM first_use=false >}}, {{< acr TimesNet first_use=false >}}, and {{< acr PatchTST first_use=false >}} and {{< acr FEDformer first_use=false >}}.
+
+The results presented in @fig-mlpf-inference-speed-mae-pt and @fig-mlpf-inference-speed-mae-uk compare the {{< acr MAE first_use=false >}} of various forecasting models to their inference time in the two datasets. The comparison reveals a trade-off between model performance and computational efficiency. Generally, models with higher accuracy tend to be more computationally expensive, while models with lower accuracy are faster. However, {{< acr MLPF first_use=false >}} stands out from this trend by being relatively accurate and fast.
+
+## Conclusion {#sec-sec-chapter-four-conclusion}
+
+This chapter presented a {{< acr DNN first_use=false >}}-based approach for forecasting net-load at {{< acr LV first_use=false >}} substations. We introduced a general {{< acr DNN first_use=false >}} architecture for deterministic net-load forecasting alongside {{< acr MLPF first_use=false >}}, a lightweight and efficient {{< acr MLP first_use=false >}}-based architecture. The proposed approach, specifically the {{< acr MLPF first_use=false >}}, effectively addresses the challenge of capturing complex interactions between historical net-load data and exogenous variables.
+
+Empirical evaluations using real-world datasets demonstrate the efficacy of both architectures for {{< acr LV first_use=false >}} net-load forecasting. Additionally, we established a comprehensive benchmark for {{< acr MLPF first_use=false >}}, highlighting its competitive performance compared to current state-of-the-art {{< acr LV first_use=false >}} net-load forecasting approaches. Notably, {{< acr MLPF first_use=false >}} achieves accurate forecasts, capturing short- and long-term patterns, while proving competitive against more complex models. {{< acr MLPF first_use=false >}} performed competitively across both datasets, suggesting that {{< acr MLP first_use=false >}}-based models can achieve strong results while maintaining lower complexity compared to architectures like RNNs and transformers. This suggests that the {{< acr MLPF first_use=false >}} model is suitable for forecasting tasks demanding accuracy and efficiency. Its ability to achieve high precision with fast inference times makes it a compelling choice for real-time applications. These results have practical implications for power demand forecasting, particularly by demonstrating the effectiveness of {{< acr MLP first_use=false >}}-based models and the feasibility of {{< acr ARI first_use=false >}} for flexible forecasting.
+
+These findings are subject to two limitations. The evaluation uses two substations with similar {{< acr PV first_use=false >}}-dominated characteristics, so the conclusions may not extend to networks with different {{< acr DER first_use=false >}} compositions. In addition, {{< acr MLPF first_use=false >}} relies on forecast meteorological inputs, so its operational accuracy depends on the quality of these forecasts.
+
+Finally, {{< acr MLPF first_use=false >}} produces point forecasts and does not quantify the uncertainty of future net-load, which limits its use for risk-aware network operation. @sec-chap-chapter-5 therefore extends {{< acr MLPF first_use=false >}} to probabilistic forecasting while retaining its computational efficiency.

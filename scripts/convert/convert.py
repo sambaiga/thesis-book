@@ -38,7 +38,7 @@ def label_map() -> dict[str, str]:
     for number, name in enumerate(CHAPTERS, 1):
         text = strip_comments((SOURCE / "Chapters" / f"{name}.tex").read_text())
         kinds = {}
-        for env, kind in (("figure", "fig"), ("table", "tbl"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
+        for env, kind in (("figure", "fig"), ("table", "tbl"), ("algorithm", "alg"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
             for m in re.finditer(rf"\\begin\{{({env})\}}(.*?)\\end\{{\1\}}", text, flags=re.S):
                 for lab in re.findall(r"\\label\{([^{}]+)\}", m.group(2)):
                     kinds[lab] = kind
@@ -61,7 +61,11 @@ def label_map() -> dict[str, str]:
 
 
 def ident(label: str) -> str:
-    found = label_map().get(label.strip(), "sec-" + slug(label))
+    label = label.strip()
+    # Labels of the appendix are not in the chapter map: the prefix of the label gives the kind.
+    appendix = {"tab:": "tbl-", "fig:": "fig-", "eqn:": "eq-", "eq:": "eq-"}
+    fallback = next((v + slug(label.split(":", 1)[1]) for k, v in appendix.items() if label.startswith(k)), "sec-" + slug(label))
+    found = label_map().get(label, fallback)
     if found.startswith("ALIAS:"):
         return ident(found[6:])
     return found
@@ -144,6 +148,11 @@ def units(text: str) -> str:
         return (num + THIN + unit) if num else unit
 
     text = re.sub(r"\$\s*\\SI\{([^{}]*)\}\{([^{}]*)\}\s*\$", si, text)
+    text = re.sub(
+        r"\\SIrange\{([^{}]*)\}\{([^{}]*)\}\{([^{}]*)\}",
+        lambda m: f"{m.group(1)}{THIN}{unit_text(m.group(3))} to {m.group(2)}{THIN}{unit_text(m.group(3))}",
+        text,
+    )
     text = re.sub(r"\\SI\{([^{}]*)\}\{([^{}]*)\}", si, text)
     text = re.sub(r"\\si\{([^{}]*)\}", lambda m: unit_text(m.group(1)), text)
     return re.sub(r"\\num\{([^{}]*)\}", r"\1", text)
@@ -332,6 +341,61 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
     return block
 
 
+# ---- algorithms --------------------------------------------------------------------------------------------------
+def group_at(text: str, i: int) -> tuple[str, int]:
+    """The braced group that starts at or after position i, and the position after it."""
+    start = text.index("{", i)
+    depth = 0
+    for j in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[j], 0) if text[j - 1] != "\\" else 0
+        if depth == 0:
+            return text[start + 1 : j], j + 1
+    raise ValueError("unbalanced group")
+
+
+def algorithm_lines(text: str, depth: int, tok: Tokens) -> list[str]:
+    """The lines of an algorithm2e body: \\KwInput, \\While, \\For and statements ended by \\;. Blocks are closed by `end`."""
+    pad = "\u00a0" * 4 * depth
+    out, i = [], 0
+    while i < len(text):
+        rest = text[i:]
+        if not rest.strip():
+            break
+        m = re.match(r"\s*\\(While|For)\s*", rest)
+        k = re.match(r"\s*\\KwInput\s*", rest)
+        if m:
+            word = m.group(1).lower()
+            cond, j = group_at(text, i + m.end() - 1)
+            body, j = group_at(text, j)
+            out.append(f"{pad}**{word}** {tex_to_md(cond, tok)} **do**")
+            out += algorithm_lines(body, depth + 1, tok)
+            out.append(f"{pad}**end**")
+            i = j
+        elif k:
+            arg, j = group_at(text, i + k.end() - 1)
+            out.append(f"{pad}**Input:** {tex_to_md(arg, tok)}")
+            i = j
+        else:
+            stops = [x for x in (text.find("\\;", i), *[mm.start() + i for mm in [re.search(r"\\(?:While|For|KwInput)\b", rest)] if mm]) if x >= 0]
+            end = min(stops) if stops else len(text)
+            statement = text[i:end].strip()
+            if statement:
+                out.append(f"{pad}{tex_to_md(statement, tok)}")
+            i = end + 2 if text.startswith("\\;", end) else end
+    return out
+
+
+def algorithm(body: str, tok: Tokens) -> str:
+    """An algorithm2e environment as a numbered Algorithm block (a line block with the caption below)."""
+    cap = re.search(r"\\caption\{" + BRACES + r"\}", body)
+    label = re.search(r"\\label\{([^{}]+)\}", body)
+    inner = re.sub(r"\\caption\{" + BRACES + r"\}|\\label\{[^{}]+\}|\\DontPrintSemicolon", "", body)
+    inner = re.sub(r"\$\s*\\;\s*\$", "", inner)
+    lines = ["| " + line for line in algorithm_lines(inner, 0, tok)]
+    name = ident(label.group(1)).replace("sec-", "alg-", 1) if label else "alg-x"
+    return "::: {#%s}\n%s\n\n%s\n:::" % (name, "\n".join(lines), tex_to_md(cap.group(1), tok))
+
+
 # ---- equations ---------------------------------------------------------------------------------------------------
 def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) -> str:
     """A display equation. Every row of an align block is numbered in the thesis, so each row becomes an equation."""
@@ -340,9 +404,11 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
     for row in rows:
         labels = re.findall(r"\\label\{([^{}]+)\}", row)
         row = math_ac(math_macros(re.sub(r"\\label\{[^{}]+\}", "", row).strip()))
+        unnumbered = "\\nonumber" in row or "\\notag" in row
+        row = row.replace("\\nonumber", "").replace("\\notag", "")
         if env.startswith("align"):
             row = row.replace("&", "")
-        if env.endswith("*"):
+        if env.endswith("*") or unnumbered:
             blocks.append(f"$$\n{row}\n$$")
             continue
         counter[0] += 1
@@ -358,9 +424,12 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
 # ---- chapter -----------------------------------------------------------------------------------------------------
 def convert(src: Path) -> str:
     text = mark_first_uses(strip_comments(src.read_text()), src.stem)
+    # Pandoc does not close inline math at "$" that follows a space, so trim the inside of $ ... $.
+    text = re.sub(r"(?<![\\$])\$(?!\$)([^$\n]*?)(?<!\\)\$(?!\$)", lambda m: "$" + m.group(1).strip() + "$", text)
     tok = Tokens()
-    title = re.search(r"\\fancychapter\{([^{}]+)\}", text).group(1)
-    text = re.sub(r"\\fancychapter\{[^{}]+\}|\\cleardoublepage|\\centering|\\hfill|\\(?:begin|end)\{adjustbox\}(?:\{[^{}]*\})?", "", text)
+    title = tex_to_md(re.search(r"\\fancychapter\{" + BRACES + r"\}", text).group(1), tok).replace("\n", " ")
+    text = re.sub(r"^[ \t]*\\(?:definecolor|providecommand)\{.*$", "", text, flags=re.M)
+    text = re.sub(r"\\fancychapter\{" + BRACES + r"\}|\\cleardoublepage|\\centering|\\hfill|\\(?:begin|end)\{adjustbox\}(?:\{[^{}]*\})?", "", text)
     label = re.search(r"\\label\{(chap:[^{}]+)\}", text).group(1)
     text = text.replace(f"\\label{{{label}}}", "", 1)
     counter, prefix = [0], src.stem.lower().replace("chapter-", "ch")
@@ -375,6 +444,7 @@ def convert(src: Path) -> str:
         text,
         flags=re.S,
     )
+    text = re.sub(r"\\begin\{algorithm\}(?:\[[^\]]*\])?(.*?)\\end\{algorithm\}", lambda m: hold(algorithm(m.group(1), tok)), text, flags=re.S)
     text = re.sub(
         r"\\begin\{(equation\*?|align\*?)\}(.*?)\\end\{\1\}",
         lambda m: hold(equation(m.group(1), m.group(2), tok, counter, prefix)),

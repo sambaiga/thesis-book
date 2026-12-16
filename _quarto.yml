@@ -23,8 +23,18 @@ book:
     - chapters/01-introduction.qmd
     - chapters/02-background.qmd
     - chapters/03-methodology.qmd
+    - chapters/04-lightweight.qmd
     - chapters/08-conclusion.qmd
     - references.qmd
+
+crossref:
+  custom:
+    - kind: float
+      key: alg
+      reference-prefix: Algorithm
+      latex-env: thesisalgorithm
+      latex-list-of-file-extension: loa
+      latex-list-of-description: Algorithm
 
 bibliography: references.bib
 csl: ieee.csl
@@ -36,6 +46,7 @@ filters:
 header-includes: |
   \usepackage{pdfpages}
   \usepackage{pdflscape}
+  \usepackage{tcolorbox}
   \tcbuselibrary{skins}
   \newtcolorbox{highlights}{enhanced, before skip=6pt, after skip=6pt, top=1.5mm, bottom=1.5mm, boxsep=0.5mm, arc=1.85mm, colback=blue!5!white, colframe=gray!80!black, boxrule=0.5mm}
 

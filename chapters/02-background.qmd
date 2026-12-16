@@ -24,7 +24,7 @@ $$ {#eq-net-load}
 
 where $L^{G}_t$ is the load demand, $L^{PV}_t$ is the {{< acr PV first_use=false >}} production, and $L^{WND}_t$ is the wind production.
 
-Thus, short-term net-load forecasting aims to predict near-future net-load $NL_{t:T} $ for the span of the forecast horizon $T$ (a few hours up to one week ahead) $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{t:t+T}=\{NL_t, NL_{t+1}, \ldots, NL_T \}$, where $NL_t \in \mathbb{R}^m$ is the m-dimensional net-load at time $t$ given the input variables. The input variables can consist of previously observed net-load $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{L}$ with context size $L$ and covariate variables such as weather forecasts, temperature, or solar irradiance.
+Thus, short-term net-load forecasting aims to predict near-future net-load $NL_{t:T}$ for the span of the forecast horizon $T$ (a few hours up to one week ahead) $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{t:t+T}=\{NL_t, NL_{t+1}, \ldots, NL_T \}$, where $NL_t \in \mathbb{R}^m$ is the m-dimensional net-load at time $t$ given the input variables. The input variables can consist of previously observed net-load $\textcolor[HTML]{A6662D}{\mathbf{NL}}_{L}$ with context size $L$ and covariate variables such as weather forecasts, temperature, or solar irradiance.
 
 It is also common to include time-index features such as holidays or other time-derived features. In the context of power forecasting, the input variables can be categorised into three groups: historical features $\textcolor[HTML]{A6662D}{\mathbf{x}}_{t-L}$, historical covariates $\textcolor[HTML]{A6662D}{\mathbf{z}}_{t-L}$, and future covariates $\textcolor[HTML]{A6662D}{\mathbf{z}}_{t+T}$. Historical features refer to past data (including historical $\textcolor[HTML]{A6662D}{\mathbf{y}}_{t-L}$, which may be useful for understanding the underlying trends and patterns in the data. Historical covariates are additional variables that may be related to the demand data and may be useful for making forecasts. In contrast, future covariates are known in advance and may help predict future net-load.
 
@@ -291,7 +291,7 @@ $$
 \mathrm{C}(\textcolor[HTML]{A6662D}{x_{k+1}})=\{y\in \mathbb{R}: \gamma(\textcolor[HTML]{A6662D}{x_{k+1}}, \textcolor[HTML]{A6662D}{y}) \leq \textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}(\textcolor[HTML]{107591}{\hat{F}}_{k+1})\}
 $$ {#eq-ch2-28}
 
-where $\textcolor[HTML]{107591}{\hat{F}}_{k+1}(.)$ is the empirical c.d.f of the samples $\gamma_{1:k} \cup \infty $. $\textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}$ denotes the $1-\textcolor[HTML]{8D5DC5}{\alpha}$-quantile. This is equivalent of finding the $p^{th}$ smallest non-conformity score $\varepsilon$ such that
+where $\textcolor[HTML]{107591}{\hat{F}}_{k+1}(.)$ is the empirical c.d.f of the samples $\gamma_{1:k} \cup \infty$. $\textcolor[HTML]{107591}{\mathcal{Q}}_{1-\textcolor[HTML]{8D5DC5}{\alpha}}$ denotes the $1-\textcolor[HTML]{8D5DC5}{\alpha}$-quantile. This is equivalent of finding the $p^{th}$ smallest non-conformity score $\varepsilon$ such that
 
 $$
 \varepsilon=\textcolor[HTML]{107591}{\mathcal{Q}}_{p}\left(\{\gamma_{0}, \ldots \gamma_{k} \}\right)

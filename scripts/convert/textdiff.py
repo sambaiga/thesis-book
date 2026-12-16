@@ -13,7 +13,8 @@ t = re.sub(r"\\begin\{(figure|table|equation\*?|align\*?)\}.*?\\end\{\1\}", "", 
 t = re.sub(r"\\(?:begin|end)\{landscape\}", "", t)
 t = units(t)
 t = re.sub(r"\\acs?p?\{([^}]*)\}", r"\1", t)
-t = re.sub(r"\\[cC]ref\{[^}]*\}|\\cite\{[^}]*\}|\\label\{[^}]*\}|\\fancychapter\{[^}]*\}|\\texorpdfstring\{[^}]*\}", "", t)
+t = re.sub(r"\\[cC]ref\{[^}]*\}|\\cite\{[^}]*\}|\\label\{[^}]*\}|\\texorpdfstring\{[^}]*\}\{[^}]*\}", "", t)
+t = re.sub(r"\\fancychapter\{(?:[^{}]|\{[^{}]*\})*\}", "", t)
 t = unwrap_groups(t)
 a = subprocess.run(["pandoc", "-f", "latex", "-t", "plain", "--wrap=none"], input=t, capture_output=True, text=True)
 if a.returncode:
