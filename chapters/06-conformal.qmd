@@ -96,7 +96,7 @@ The adaptive conformal framework requires forecasts of both the conditional mean
 
 ## Base Model Architecture: MLPGAM {#sec-sec-chap7-mlpgam}
 
-The adaptive conformal framework described in @sec-sec-chap7-adaptive-cp requires a forecasting model capable of producing both point predictions, $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$, and adaptive scale estimates, $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. To this end, this chapter introduces {{< acr MLPGAM first_use=false >}}, a forecasting backbone that extends the {{< acr MLPF first_use=false >}} architecture presented in @sec-chap-four<span></span>CLD:  [@Faustine2024] through a group-additive design inspired by {{< acr GAM plural=true >}} [@Hastie1990; @Hastie1986].
+The adaptive conformal framework described in @sec-sec-chap7-adaptive-cp requires a forecasting model capable of producing both point predictions, $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$, and adaptive scale estimates, $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. To this end, this chapter introduces {{< acr MLPGAM first_use=false >}}, a forecasting backbone that extends the {{< acr MLPF first_use=false >}} architecture presented in @sec-chap-four CLD:  [@Faustine2024] through a group-additive design inspired by {{< acr GAM plural=true >}} [@Hastie1990; @Hastie1986].
 
 ::: {#fig-mlpgam layout="[[35,45]]"}
 ![MLPGAM](../figures/chapter-7/MLPGAMF.svg){#fig-mlpgam-arch}

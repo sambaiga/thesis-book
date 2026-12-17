@@ -38,7 +38,7 @@ def label_map() -> dict[str, str]:
     for number, name in enumerate(CHAPTERS, 1):
         text = strip_comments((SOURCE / "Chapters" / f"{name}.tex").read_text())
         kinds = {}
-        for env, kind in (("figure", "fig"), ("table", "tbl"), ("algorithm", "alg"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
+        for env, kind in (("figure", "fig"), ("table\\*?", "tbl"), ("algorithm", "alg"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
             for m in re.finditer(rf"\\begin\{{({env})\}}(.*?)\\end\{{\1\}}", text, flags=re.S):
                 for lab in re.findall(r"\\label\{([^{}]+)\}", m.group(2)):
                     kinds[lab] = kind
@@ -196,7 +196,7 @@ def replace_macros(text: str, tok: Tokens) -> str:
     text = re.sub(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$", lambda m: tok.add(math_ac(m.group(0))), text)
     text = unwrap_groups(text)
     # A review note macro left in the thesis: the printed text reads "CLD: [citation]"; kept as printed.
-    text = re.sub(r"\\cld\{(" + BRACES + r")\}", lambda m: tok.add("<span></span>") + "CLD: " + m.group(1), text)
+    text = re.sub(r"\\cld\{(" + BRACES + r")\}", lambda m: " CLD: " + m.group(1), text)
     text = re.sub(r"\\texorpdfstring\{" + BRACES + r"\}\{([^{}]*)\}", r"\2", text)
     text = re.sub(r"\\acs\{([^{}]+)\}", lambda m: tok.add('{{< acr %s first_use=false >}}' % m.group(1)), text)
     text = re.sub(
@@ -251,7 +251,7 @@ def figure(body: str, tok: Tokens) -> str:
     outer = re.findall(r"\\label\{([^{}]+)\}", caption)
     caption = re.sub(r"\\label\{[^{}]+\}", "", caption)
     subs = re.findall(
-        r"\\subfigure\[([^\]]*)\]\{\s*(?:\\label\{([^{}]+)\}\s*)?\\includegraphics(?:\[([^\]]*)\])?\{([^{}]+)\}", inner
+        r"\\subfigure\[([^\]]*)\]\s*\{\s*(?:\\label\{([^{}]+)\}\s*)?\\includegraphics(?:\[([^\]]*)\])?\{([^{}]+)\}", inner
     )
     if subs:
         outer = outer or re.findall(r"\\label\{([^{}]+)\}", re.sub(r"\\subfigure.*?\}\}", "", inner, flags=re.S))
@@ -456,7 +456,11 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
 
 # ---- chapter -----------------------------------------------------------------------------------------------------
 def convert(src: Path) -> str:
-    text = mark_first_uses(strip_comments(src.read_text()), src.stem)
+    # \Ac{X} is \ac{X} with a capital first letter (it opens sentences); the acronym extension prints the same text.
+    source = strip_comments(src.read_text()).replace("\\Ac{", "\\ac{").replace("{table*}", "{table}")
+    # Chapter-6.tex opens a brace before "Event probabilities" that the submitted thesis never closes (harmless in LaTeX, fatal for pandoc).
+    source = source.replace("\n{Event probabilities are estimated", "\nEvent probabilities are estimated", 1)
+    text = mark_first_uses(source, src.stem)
     # Pandoc does not close inline math at "$" that follows a space, so trim the inside of $ ... $.
     text = re.sub(r"(?<![\\$])\$(?!\$)([^$\n]*?)(?<!\\)\$(?!\$)", lambda m: "$" + m.group(1).strip() + "$", text)
     tok = Tokens()

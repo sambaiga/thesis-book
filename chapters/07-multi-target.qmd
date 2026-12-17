@@ -1,0 +1,778 @@
+# Probabilistic Forecasting of Multiple LV Network Variables {#sec-chap-multi-target}
+
+Operating an {{< acr LV first_use=false >}} feeder requires more than accurate forecasts of individual network variables. Effective network management depends on the joint behaviour of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}, as these quantities collectively determine operational security, power quality, and network reliability [@dubey2020paving; @soares_reactive_2020; @Papavasiliou2018]. In practice, multiple constraints may become binding simultaneously, including voltage limits, transformer thermal ratings, and cable loading limits. Moreover, these variables are influenced by common drivers such as weather conditions, consumer behaviour, and increasing {{< acr DER first_use=false >}} penetration, creating dependencies that cannot be captured adequately by independent single-target forecasts.
+
+Previous chapters focused on probabilistic forecasting of individual network variables. @sec-chap-chapter-5 introduced the {{< acr FPQR first_use=false >}} framework for probabilistic forecasting, while @sec-chap-conformal demonstrated that adaptive conformal calibration can improve forecast reliability and provide statistically valid uncertainty estimates. Although these approaches proved effective for individual targets, the results of @sec-chap-conformal also highlighted a key limitation: operational decisions are rarely based on a single network quantity. Assessing transformer loading, voltage compliance, or hosting capacity requires simultaneous consideration of multiple network variables and their associated uncertainties.
+
+This chapter addresses this limitation by extending probabilistic forecasting from a single-target to a multi-target setting through the joint prediction of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. Consistent with the findings of @sec-chap-conformal, which showed no significant forecasting advantage of {{< acr MLPGAM first_use=false >}} over {{< acr MLPF first_use=false >}}, the chapter adopts the lighter {{< acr MLPF first_use=false >}} backbone and investigates whether it can be effectively generalised to multi-target forecasting. Four probabilistic heads are attached to a shared backbone: {{< acr BNN first_use=false >}} and Laplace heads, representing established parametric approaches; {{< acr QR first_use=false >}}, which provides a fixed-grid probabilistic baseline; and {{< acr FPQR first_use=false >}}, the adaptive quantile-proposal framework introduced in @sec-chap-chapter-5. This common-backbone design isolates the contribution of the probabilistic output layer, enabling differences in forecasting and calibration performance to be attributed directly to the uncertainty quantification method.
+
+The four heads represent three types of probabilistic forecast: quantile grids {{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}}, a closed-form parametric distribution (Laplace), and weight-draw scenarios {{< acr BNN first_use=false >}}. Because they share one backbone and attain similar point accuracy, the chapter examines what each type of output provides for multi-target network operation: the probability that one target exceeds a limit, quantities that combine several targets such as the apparent power at a transformer, and events that persist over several consecutive steps. Although the quantile and parametric heads derive all targets from a common representation, their predictive distribution comprises a separate marginal for each target and lead time; the chapter therefore also examines how an empirical copula of recent observations supplies the dependence between targets and lead times, and on which networks that dependence matters. Conformal calibration from @sec-chap-conformal is not applied, since the objective is to compare the information provided by each type of probabilistic output, and calibration would modify these native outputs. Extending conformal calibration to multi-target outputs is identified as future work in @sec-chap-conclusion.
+
+This chapter directly addresses **RQ4**:
+
+::: highlights
+**RQ4**. How can lightweight {{< acr DNN first_use=false >}}-based models be designed to generate well-calibrated multi-target probabilistic forecasts of {{< acr LV first_use=false >}} network variables for uncertainty-aware network decision-making?
+:::
+
+Answering this question extends probabilistic forecasting beyond individual network quantities towards the simultaneous assessment of active power, reactive power, and voltage. Such capability is increasingly important for {{< acr DSO plural=true first_use=false >}}, whose operational and planning decisions depend on reliable uncertainty estimates across multiple, interdependent network variables under growing {{< acr DER first_use=false >}} adoption.
+
+This chapter includes material from the following publication:
+
+::: publist
+1.  **Anthony Faustine** and Lucas Pereira, “Enhancing LV System Resilience Through Probabilistic Forecasting of Interdependent Variables: Voltage, Reactive and Active Power,” CIRED Chicago Workshop 2024: Resilience of Electric Distribution Systems, Chicago.
+:::
+
+The remainder of this chapter is organised as follows. @sec-sec-chap6-multi-target-formulation formulates the multi-target forecasting problem and motivates the need for coherent uncertainty estimation across multiple network variables. @sec-sec-ch6-multitarget-fpqr presents the shared multi-target {{< acr MLPF first_use=false >}} backbone, the four probabilistic forecasting heads ({{< acr BNN first_use=false >}}, Laplace, {{< acr QR first_use=false >}}, and {{< acr FPQR first_use=false >}}), and how the output of each head is evaluated as a predictive distribution and turned into joint scenarios. The datasets, experimental design, and evaluation methodology are described in @sec-sec-ch6-experiment. Results and discussion are presented in @sec-sec-ch6-results, and the chapter concludes in @sec-sec-multi-target-conclusion.
+
+## Multi-Target Forecasting at a Low-Voltage Substation {#sec-sec-chap6-multi-target-formulation}
+
+
+
+@sec-chap-intro identifies three principal {{< acr LV first_use=false >}} network constraints: thermal loading, {{< acr V first_use=false >}} compliance, and phase balance. Since only thermal and {{< acr V first_use=false >}} constraints are directly observable at secondary substations, this chapter focuses on forecasting the variables associated with these operational limits. Unlike @sec-chap-chapter-5, which considers probabilistic net-load forecasting, the present chapter addresses the simultaneous forecasting of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}, as these quantities underpin many network monitoring, control, and planning tasks [@Nousdilis2018; @Zufferey2020].
+
+Let $$\textcolor[HTML]{A6662D}{\mathbf{y}_t}
+=
+[\textcolor[HTML]{A6662D}{P_t},\textcolor[HTML]{A6662D}{Q_t},\textcolor[HTML]{A6662D}{V_t}]^\top
+\in
+\mathbb{R}^{D},$$ denote {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and busbar {{< acr V first_use=false >}} at time $t$, where $D=3$. Given lagged observations $\textcolor[HTML]{A6662D}{\mathbf{x}_L}$ and known future covariates $\textcolor[HTML]{A6662D}{\mathbf{c}_H}$, the objective is to estimate the joint conditional density
+
+$$
+\textcolor[HTML]{107591}{p_{\textcolor[HTML]{7035B7}{\theta}}} \!\left( \textcolor[HTML]{A6662D}{\mathbf{y}_{1:H}} \mid \textcolor[HTML]{A6662D}{\mathbf{x}_L}, \textcolor[HTML]{A6662D}{\mathbf{c}_H} \right).
+$$ {#eq-ch6-joint-density}
+
+In contrast to modelling each target independently, the joint density preserves the dependence structure between the variables and enables direct assessment of operational risks. A single multivariate forecasting model is also more scalable than maintaining separate models for each target, allowing computational resources and learned representations to be shared across forecasting tasks [@Nousdilis2018; @Zufferey2020].
+
+The motivation for joint forecasting follows directly from the constraints governing {{< acr LV first_use=false >}} network operation. Thermal loading provides a clear example. {{< acr LV first_use=false >}} transformers are constrained by their apparent-power rating, $\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}}$ [@IEC60076; @Wood2013], where
+
+$$
+\textcolor[HTML]{A6662D}{S_t} = \sqrt{\textcolor[HTML]{A6662D}{P_t}^2+\textcolor[HTML]{A6662D}{Q_t}^2}.
+$$ {#eq-ch6-apparent-power}
+
+Transformer utilisation, therefore, depends on the combined behaviour of active and reactive rather than on either variable in isolation [@Embrechts1997; @Joe2014]. Consequently, forecasts with identical marginal distributions but different dependence structures may yield substantially different probabilities of exceeding the transformer rating [@Sklar1959]. This effect is illustrated in @fig-ch6-joint-constraint, where positive dependence between $\textcolor[HTML]{A6662D}{P}$ and $\textcolor[HTML]{A6662D}{Q}$ increases the probability of $\textcolor[HTML]{A6662D}{S_t}>\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}}$ despite unchanged marginals.
+
+::: {#fig-ch6-joint-constraint layout="[[42,42]]"}
+![Independent margins](../figures/chapter-6/fig_ch6_constraint_independent.svg){#fig-ch6-constraint-independent}
+
+![The same margins, coupled](../figures/chapter-6/fig_ch6_constraint_joint.svg){#fig-ch6-constraint-joint}
+
+A constraint on apparent power requires the joint distribution of {{< acr P first_use=false >}} and {{< acr Q first_use=false >}}. Both panels show identical marginal densities, with contours enclosing $50\%$ and $95\%$ of the joint probability. (a) Under independence, the contours align with the axes. (b) Under positive dependence, as when load and reactive demand rise together at a substation, the contours tilt towards the rating, and the probability of exceeding $\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}}$ increases from $1.7\%$ to $3.9\%$ although the marginals are unchanged. The distributions are schematic and illustrate the argument rather than present empirical results.
+:::
+
+{{< acr V first_use=false >}} constraints provide a second motivation. Although compliance is defined through statutory limits [@CENELEC50160; @ANSI84], the operational significance of a {{< acr V first_use=false >}} excursion depends on prevailing loading conditions and {{< acr Q first_use=false >}} exchange [@Wood2013; @Glover2023]. Together, thermal and {{< acr V first_use=false >}} constraints drive many planning and operational decisions undertaken by {{< acr DSO plural=true first_use=false >}} [@Hatziargyriou2014]. For example, a hosting-capacity assessment may be formulated as
+
+$$
+\Pr\!\left( \bigcup_{t=1}^{H} \left\{ \textcolor[HTML]{A6662D}{S_t}>\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}} \right\} \cup \left\{ \textcolor[HTML]{A6662D}{V_t}\notin [\textcolor[HTML]{8D5DC5}{\underline{V}},\textcolor[HTML]{8D5DC5}{\overline{V}}] \right\} \right) \le \textcolor[HTML]{8D5DC5}{\epsilon}.
+$$ {#eq-ch6-hosting-capacity}
+
+Evaluating such probabilities requires the joint density in @eq-ch6-joint-density, since the relevant events involve dependent variables and cannot be reliably inferred from marginal forecasts alone [@Sklar1959; @Wilks2011].
+
+::: {#fig-ch6-measured-joint layout="[[31,31,31],[31,31,31]]"}
+![EU, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_nodter.svg){#fig-ch6-joint-eu-nodter}
+
+![EU, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_ev.svg){#fig-ch6-joint-eu-ev}
+
+![EU, $60\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_pv.svg){#fig-ch6-joint-eu-pv}
+
+![US, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_nodter.svg){#fig-ch6-joint-us-nodter}
+
+![US, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_ev.svg){#fig-ch6-joint-us-ev}
+
+![US, $60\,\%$ {{< acr EV first_use=false >}} and $40\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_evpv.svg){#fig-ch6-joint-us-evpv}
+
+Recorded active and {{< acr Q first_use=false >}}, with the marginals on the axes and the apparent-power limit as an arc; points beyond it are marked. The upper row is a European secondary substation and the lower a North American pole transformer, each held fixed across its three scenarios. Charging load extends the existing positive relationship and loads the asset at peak demand, whereas generation reverses the sign of the correlation and loads it at peak export. The third panel of each row is the case that approaches the limit, which for the European substation is generation alone and for the pole transformer is the combination of both.
+:::
+
+The importance of dependence modelling is illustrated in @fig-ch6-measured-joint. The relationship between active and {{< acr Q first_use=false >}} varies substantially across {{< acr DER first_use=false >}} scenarios, ranging from strongly positive under high {{< acr EV first_use=false >}} adoption to strongly negative under high {{< acr PV first_use=false >}} penetration. Although the marginal distributions remain broadly similar, the resulting loading conditions and probabilities of constraint violation differ considerably. These observations motivate forecasting approaches that model dependency explicitly rather than treating each target independently.
+
+Building on the {{< acr FPQR first_use=false >}} framework introduced in @sec-chap-chapter-5, the remainder of this chapter addresses the multivariate forecasting problem through a unified multi-target forecasting architecture. The proposed framework jointly learns predictive distributions for {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} while exploiting shared representations across tasks.
+
+The proposed approach comprises two complementary components. First, a multi-target extension with quantile, parametric, and {{< acr BNN first_use=false >}} forecasting heads is developed to jointly estimate probabilistic forecasts of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. Second, the output of each head is converted into joint scenarios of the multivariate forecast vector, either directly from model-generated scenarios or through an empirical copula constructed from recent observations. This enables the evaluation of derived quantities and events spanning multiple targets and forecasting horizons within a unified probabilistic framework. The resulting framework directly estimates the conditional distribution
+
+$$
+\textcolor[HTML]{107591}{p}_{\textcolor[HTML]{7035B7}{\theta}} \left( \textcolor[HTML]{A6662D}{\mathbf{y}}_{1:H} \mid \textcolor[HTML]{A6662D}{\mathbf{x}}_{L}, \textcolor[HTML]{A6662D}{\mathbf{c}}_{H} \right),
+$$ {#eq-ch6-framework}
+
+where the parameters are learned jointly across all target variables. This formulation enables information sharing across tasks while maintaining a single forecasting model for the entire target vector.
+
+## Multi-Target Probabilistic Forecasting Framework {#sec-sec-ch6-multitarget-fpqr}
+
+
+
+Building on the multi-target forecasting formulation introduced in @sec-sec-chap6-multi-target-formulation, this section presents the probabilistic forecasting framework evaluated throughout this chapter. The principal contribution is the extension of probabilistic forecasting from a single-target to a multi-target setting through the joint prediction of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. This requires both a forecasting architecture capable of jointly learning multiple network variables and a mechanism for representing dependencies across targets and forecast horizons. The forecasting framework is introduced here, while the construction of joint scenarios from each forecasting head is described in @sec-sec-ch6-forecast-types.
+
+In contrast to the framework presented in @sec-chap-chapter-5, which develops separate models for each target variable, the proposed approach employs a unified multi-target architecture. This formulation enables parameter sharing across related forecasting tasks, reducing model complexity while exploiting common information across variables. Such sharing is particularly beneficial in {{< acr LV first_use=false >}} networks, where {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} are influenced by common drivers, including weather conditions, consumer behaviour, and network operating conditions.
+
+Let
+
+$$
+\textcolor[HTML]{A6662D}{\mathbf{y}}_{t} = [ \textcolor[HTML]{A6662D}{P}_{t}, \textcolor[HTML]{A6662D}{Q}_{t}, \textcolor[HTML]{A6662D}{V}_{t} ]^{\top} \in \mathbb{R}^{D},
+$$ {#eq-ch6-target-vector}
+
+where $D=3$ represents the three forecasting targets. Given historical observations $\textcolor[HTML]{A6662D}{\mathbf{x}}_{L}$ and known future covariates $\textcolor[HTML]{A6662D}{\mathbf{c}}_{H}$, a shared latent representation is first learned as
+
+$$
+\textcolor[HTML]{A6662D}{\Phi_{\theta}} = \textcolor[HTML]{107591}{g}_{\textcolor[HTML]{7035B7}{\theta}} \left( \textcolor[HTML]{A6662D}{\mathbf{x}}_{L}, \textcolor[HTML]{A6662D}{\mathbf{c}}_{H} \right),
+$$ {#eq-ch6-shared-representation}
+
+where $\textcolor[HTML]{107591}{g}_{\textcolor[HTML]{7035B7}{\theta}}(\cdot)$ denotes the {{< acr MLPF first_use=false >}} backbone. The shared representation $\textcolor[HTML]{A6662D}{\Phi_{\theta}}$ is coupled with four probabilistic forecasting heads representing distinct approaches to uncertainty quantification. The {{< acr BNN first_use=false >}} head models epistemic uncertainty through a mean-field Gaussian posterior over decoder weights, the Laplace head assumes a parametric predictive distribution, and the {{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}} heads estimate predictive quantiles using fixed and adaptive quantile levels, respectively. Because all forecasting heads operate on the same latent representation and generate forecasts for all target variables simultaneously, differences in predictive performance can be attributed primarily to the uncertainty representation rather than the forecasting architecture itself.
+
+While the proposed framework supports multiple probabilistic forecasting heads, the remainder of this section focuses on the multi-target extension of {{< acr FPQR first_use=false >}}, which forms the primary probabilistic forecasting approach investigated in this chapter.
+
+$$
+\textcolor[HTML]{107591}{Q}_{d,h} (\textcolor[HTML]{7035B7}{\tau}) = \textcolor[HTML]{107591}{Q}_{d,h} \!\left( \textcolor[HTML]{7035B7}{\tau} \mid \textcolor[HTML]{A6662D}{\mathbf{x}}_{L}, \textcolor[HTML]{A6662D}{\mathbf{c}}_{H} \right), \qquad d=1,\ldots,D,
+$$ {#eq-ch6-multitarget-quantiles}
+
+where $\textcolor[HTML]{7035B7}{\tau} \in (0,1)$ denotes the quantile level. The collection of predicted quantiles defines the predictive distribution associated with each target while allowing all targets to be learned jointly through the shared forecasting architecture.
+
+Unlike {{< acr QR first_use=false >}}, which employs fixed quantile levels that explicitly include the nominal interval boundaries,
+
+$$
+\textcolor[HTML]{7035B7}{\tau} \in \left[ \frac{\textcolor[HTML]{8D5DC5}{\alpha_{\mathrm{c}}}}{2}, 1-\frac{\textcolor[HTML]{8D5DC5}{\alpha_{\mathrm{c}}}}{2} \right],
+$$ {#eq-alpha-boundaries}
+
+{{< acr FPQR first_use=false >}} learns all quantile levels adaptively. Consequently, the outer prediction-interval boundaries may not align with the desired coverage level. To address this limitation, an optional anchoring mechanism fixes only the outermost quantile increments while allowing the remaining quantiles to adapt freely.
+
+Let $\textcolor[HTML]{107591}{p}_{1}, \ldots, \textcolor[HTML]{107591}{p}_{D}$ denote the learned probability increments, where $\sum_{k=1}^{D}\textcolor[HTML]{107591}{p}_{k}=1$ and each increment is constrained to remain strictly positive. The outer increments are fixed as
+
+$$
+\textcolor[HTML]{107591}{p}_{1} = \textcolor[HTML]{107591}{p}_{D} = \textcolor[HTML]{8D5DC5}{\alpha_{\mathrm{c}}},
+$$ {#eq-ch6-anchor-outer}
+
+while the remaining interior increments are normalised to preserve the total probability mass
+
+$$
+\textcolor[HTML]{107591}{p}_{k} \leftarrow \frac{\textcolor[HTML]{107591}{p}_{k}} {\sum_{j=2}^{D-1}\textcolor[HTML]{107591}{p}_{j}} \left( 1-2\textcolor[HTML]{8D5DC5}{\alpha_{\mathrm{c}}} \right), \qquad k=2,\ldots,D-1.
+$$ {#eq-ch6-anchor-outer-interior}
+
+This approach preserves the nominal interval boundaries while retaining the adaptive quantile allocation that characterises {{< acr FPQR first_use=false >}}. The impact of anchoring is evaluated experimentally in @sec-chap6-exp-two.
+
+The training objective depends on the probabilistic forecasting head. Both {{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}} minimise the pinball loss defined in @sec-chap-chapter-5, while the Laplace head minimises the negative log-likelihood of its predictive distribution. The {{< acr BNN first_use=false >}} objective combines a point-error term, a Gaussian negative log-likelihood term evaluated using a single weight sample, and a regularisation term corresponding to the divergence between the decoder posterior and prior distributions. As in @eq-elbow-objective, the divergence term is scaled by a factor of 0.01 and weighted according to the mini-batch proportion of the training set. Extending these objectives to the multi-target setting requires only aggregation across forecasting targets.
+
+The overall multi-target objective is
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{MT}} = \frac{1}{DHT} \sum_{d=1}^{D} \sum_{h=1}^{H} \textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{head}},
+$$ {#eq-ch6-multitarget-loss}
+
+where
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{head}} = \sum_{\textcolor[HTML]{7035B7}{\tau} \in \textcolor[HTML]{8D5DC5}{\mathcal{T}}} \textcolor[HTML]{107591}{\rho}_{\tau} \left( \textcolor[HTML]{A6662D}{y}_{d,h} - \textcolor[HTML]{107591}{Q}_{d,h}(\textcolor[HTML]{7035B7}{\tau}) \right)
+$$ {#eq-ch6-12}
+
+for {{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}}, and $T=|\textcolor[HTML]{8D5DC5}{\mathcal{T}}|$ denotes the number of quantile levels. Minimising @eq-ch6-multitarget-loss promotes accurate estimation of the conditional distribution for each target while exploiting shared structure across forecasting tasks.
+
+Relative to independent per-target models, the proposed formulation offers two advantages. First, parameter sharing allows common temporal patterns and operating conditions to be exploited across forecasting tasks, improving data efficiency while reducing model complexity. Second, a single forecasting model can be trained and deployed for all target variables, simplifying the practical application of probabilistic forecasting in {{< acr LV first_use=false >}} networks
+
+### From Forecast Outputs to Multi-Target Scenarios {#sec-sec-ch6-forecast-types}
+
+The forecasting heads introduced in @sec-sec-ch6-multitarget-fpqr share a common backbone but differ in the probabilistic information they provide. Consequently, the operational questions that can be answered directly depend on the forecasting representation. @tbl-ch6-forecast-types summarises the three output types considered in this chapter. Quantile and parametric heads produce marginal predictive distributions for each target and forecast horizon, enabling the estimation of single-target event probabilities. However, quantities involving multiple targets or lead times, such as transformer apparent power or sustained overload events, additionally require a representation of dependence. This section therefore defines how each forecasting output is interpreted as a predictive distribution and how joint scenarios are constructed for subsequent operational analyses.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Type | Output per target and lead time | Provides directly | Requires for joint quantities |
+|:--|:--|:--|:--|
+| Quantile ({{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}) | Quantile grid | Marginal event probabilities | A copula |
+| Parametric (Laplace) | Closed-form distribution | Exact marginal probabilities, samples | A copula |
+| {{< acr BNN first_use=false >}} | Weight-draw scenarios | Joint and multi-step quantities | None (finite ensemble) |
+
+: Comparison of probabilistic forecast representations and the information they provide for multi-target {{< acr LV first_use=false >}} network forecasting. {#tbl-ch6-forecast-types tbl-colwidths="[19, 27, 27, 27]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+For a quantile head with levels $\textcolor[HTML]{7035B7}{\tau}_1 < \dots < \textcolor[HTML]{7035B7}{\tau}_{L}$ and predicted values $\textcolor[HTML]{A6662D}{q}_1 \le \dots \le \textcolor[HTML]{A6662D}{q}_{L}$ for target $d$ at lead time $h$, the predictive {{< acr CDF first_use=false >}} is linear between knots and completed with exponential tails beyond the outermost levels,
+
+$$
+\textcolor[HTML]{107591}{F}_{d,h}(\textcolor[HTML]{A6662D}{y}) = \begin{cases} \textcolor[HTML]{7035B7}{\tau}_1 \exp\!\left(\dfrac{\textcolor[HTML]{A6662D}{y} - \textcolor[HTML]{A6662D}{q}_1}{\textcolor[HTML]{7035B7}{b}_{\mathrm{l}}}\right), & \textcolor[HTML]{A6662D}{y} < \textcolor[HTML]{A6662D}{q}_1,\\[6pt] \textcolor[HTML]{7035B7}{\tau}_k + \dfrac{\textcolor[HTML]{A6662D}{y} - \textcolor[HTML]{A6662D}{q}_k}{\textcolor[HTML]{A6662D}{q}_{k+1} - \textcolor[HTML]{A6662D}{q}_k}\,(\textcolor[HTML]{7035B7}{\tau}_{k+1} - \textcolor[HTML]{7035B7}{\tau}_k), & \textcolor[HTML]{A6662D}{q}_k \le \textcolor[HTML]{A6662D}{y} \le \textcolor[HTML]{A6662D}{q}_{k+1},\\[6pt] 1 - (1 - \textcolor[HTML]{7035B7}{\tau}_{L}) \exp\!\left(-\dfrac{\textcolor[HTML]{A6662D}{y} - \textcolor[HTML]{A6662D}{q}_{L}}{\textcolor[HTML]{7035B7}{b}_{\mathrm{u}}}\right), & \textcolor[HTML]{A6662D}{y} > \textcolor[HTML]{A6662D}{q}_{L}, \end{cases}
+$$ {#eq-ch6-quantile-cdf}
+
+where $\textcolor[HTML]{7035B7}{b}_{\mathrm{l}} = (\textcolor[HTML]{A6662D}{q}_2 - \textcolor[HTML]{A6662D}{q}_1)/\ln(\textcolor[HTML]{7035B7}{\tau}_2/\textcolor[HTML]{7035B7}{\tau}_1)$ and $\textcolor[HTML]{7035B7}{b}_{\mathrm{u}} = (\textcolor[HTML]{A6662D}{q}_{L} - \textcolor[HTML]{A6662D}{q}_{L-1})/\ln\big((1 - \textcolor[HTML]{7035B7}{\tau}_{L-1})/(1 - \textcolor[HTML]{7035B7}{\tau}_{L})\big)$ make each tail pass through the two outermost knots on its side.
+
+The tails matter because operating limits typically lie beyond the outer levels, where a linear extrapolation would determine the event probability arbitrarily. {{< acr FPQR first_use=false >}} evaluates @eq-ch6-quantile-cdf on the levels it places for each instance rather than on a fixed grid. The Laplace head provides the closed form $\textcolor[HTML]{107591}{F}_{d,h}(\textcolor[HTML]{A6662D}{y}) = \tfrac{1}{2} + \tfrac{1}{2}\operatorname{sgn}(\textcolor[HTML]{A6662D}{y} - \textcolor[HTML]{7035B7}{\mu})\big(1 - e^{-|\textcolor[HTML]{A6662D}{y} - \textcolor[HTML]{7035B7}{\mu}|/\textcolor[HTML]{7035B7}{b}}\big)$ with location $\textcolor[HTML]{7035B7}{\mu}$ and scale $\textcolor[HTML]{7035B7}{b}$. The {{< acr BNN first_use=false >}} provides $S$ weight draws, each a forecast $\textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}^{(s)}$ of all targets and lead times, and a learned noise scale $\textcolor[HTML]{7035B7}{\sigma}_{\varepsilon}$; its scenarios are
+
+$$
+\textcolor[HTML]{A6662D}{\mathbf{y}}^{(s)}_{h,d} = \textcolor[HTML]{A6662D}{\hat{\mathbf{y}}}^{(s)}_{h,d} + \textcolor[HTML]{7035B7}{\sigma}_{\varepsilon,h,d}\,\textcolor[HTML]{7035B7}{\varepsilon}^{(s)}_{h,d}, \qquad \textcolor[HTML]{7035B7}{\varepsilon}^{(s)}_{h,d} \sim \mathcal{N}(0, 1),
+$$ {#eq-ch6-bnn-scenario}
+
+with $S = 100$ weight draws and a noise scale $\textcolor[HTML]{7035B7}{\sigma}_{\varepsilon,h,d}$ learned for each lead time and target but constant across inputs, in contrast to the input-dependent scale of the Laplace head. The weight draw carries a dependence across targets and lead times that the model learned, while the noise is drawn independently in every cell, as assumed in training. The $M = 200$ scenarios used in the analyses reuse each weight draw twice with independent noise.
+
+For the quantile and Laplace heads, joint scenarios are built in two forms. Independent draws sample $M$ values from each marginal by inverse transform, $\textcolor[HTML]{A6662D}{\tilde{y}}^{(m)}_{h,d} = \textcolor[HTML]{107591}{F}^{-1}_{d,h}(\textcolor[HTML]{7035B7}{u}^{(m)}_{h,d})$ with $\textcolor[HTML]{7035B7}{u}^{(m)}_{h,d}$ uniform, and treat the cells as independent. The Schaake shuffle [@Clark2004] reorders the same draws within each cell to follow the ranks of $M$ recently observed days $\textcolor[HTML]{A6662D}{\mathbf{z}}^{(1)}, \dots, \textcolor[HTML]{A6662D}{\mathbf{z}}^{(M)}$,
+
+$$
+\textcolor[HTML]{A6662D}{y}^{(m)}_{h,d} = \textcolor[HTML]{A6662D}{\tilde{y}}^{(\textcolor[HTML]{107591}{\pi}_{h,d}(m))}_{h,d},
+$$ {#eq-ch6-schaake}
+
+where $\textcolor[HTML]{107591}{\pi}_{h,d}(m)$ selects the draw whose rank among the $M$ draws equals the rank of $\textcolor[HTML]{A6662D}{z}^{(m)}_{h,d}$ among the observed days. Each marginal distribution is unchanged, while the dependence across targets and lead times becomes that of the observed days, an empirical copula [@Schefzik2013]. The template is the $M$ most recent days before the test window. The same construction is additionally applied to the {{< acr BNN first_use=false >}} marginals to separate the contribution of the native dependence learned by the model from that imposed by the empirical copula. This enables a controlled comparison between model-derived and observation-derived dependence structures.
+
+## Performance Evaluation Methodology {#sec-sec-ch6-experiment}
+
+This section describes the datasets, experimental design, evaluation metrics, and statistical procedures used to assess the proposed multi-target forecasting framework. The evaluation is designed to address **RQ4** by examining three key aspects of forecasting performance. First, probabilistic forecasting performance is evaluated to determine the quality of the learned predictive distributions for {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. Second, the joint behaviour of the forecasts is assessed through the joint coverage of the three targets and the quality of the scenarios built from each type of forecast output. Third, the operational value of the resulting forecasts is investigated through decision-support applications involving transformer loading, {{< acr V first_use=false >}}-compliance assessment, and hosting-capacity analysis. Together, these experiments evaluate whether the proposed framework can generate reliable probabilistic forecasts of multiple interdependent {{< acr LV first_use=false >}} variables for uncertainty-aware network operation.
+
+### Datasets {#sec-sec-ch6-datasets}
+
+The proposed framework is evaluated using four datasets representing a range of {{< acr LV first_use=false >}} network configurations and operational constraints. The first dataset is {{< acr MLVS-PT first_use=false >}}, introduced in @sec-chap-back, which contains measured {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} observations from a real {{< acr LV first_use=false >}} network. Unlike the remaining datasets, all target variables are directly metered, allowing the evaluation of multivariate forecasting performance using field measurements.
+
+The remaining datasets are derived from the power-flow simulation framework described in @sec-back-simulated-records. {{< acr DSS-UK first_use=false >}} contains two European substations selected to represent contrasting network conditions: a strong substation with limited {{< acr V first_use=false >}} sensitivity and a weak substation exhibiting greater {{< acr V first_use=false >}} variability. For these networks, {{< acr Q first_use=false >}} is modelled through inverter-control and droop-control mechanisms rather than assuming a fixed power factor. {{< acr DSS-US first_use=false >}} represents North American pole-transformer networks, where {{< acr Q first_use=false >}} measurements are available directly and operational compliance is governed by ANSI C84.1 [@ANSI84] rather than EN 50160 [@CENELEC50160].
+
+The simulation assigns {{< acr DER first_use=false >}} to a new random set of customers at each penetration level, so the {{< acr DER first_use=false >}} connected to a single transformer need not grow with penetration; the most loaded transformer, for instance, exports most at 20% {{< acr PV first_use=false >}} and least at 60%. This chapter therefore uses the most loaded of the transformers whose mean load and 98th-percentile apparent power respond monotonically to both {{< acr EV first_use=false >}} and {{< acr PV first_use=false >}} penetration (a 55 kVA unit), so that its penetration scenarios form a consistent sweep.
+
+One distinction between forecast and compliance variables should be noted. The forecasting models predict busbar {{< acr V first_use=false >}} at the monitored transformer, whereas EN 50160 [@CENELEC50160] and ANSI C84.1 [@ANSI84] define compliance at customer terminals. Since terminal voltages include the additional {{< acr V first_use=false >}} drop across service conductors, the two quantities are not directly equivalent. Consequently, forecasting performance is evaluated using busbar-{{< acr V first_use=false >}} observations, while customer-terminal voltages are considered only when determining whether operational {{< acr V first_use=false >}} constraints become binding.
+
+Input features are selected using the rank-fusion and signal-characterisation methodology introduced in @sec-chap3-feature-characterisation and applied consistently throughout @sec-chap-chapter-5 and @sec-chap-conformal. For a single-target dataset, the target series is characterised directly: exogenous, calendar, and autoregressive candidates are scored against it by the six-measure relevance ensemble and combined via Borda-count rank fusion, retaining the highest-ranked exogenous variable and the two highest-ranked calendar and autoregressive variables. Calendar variables are retained in pairs because they often capture complementary temporal patterns rather than redundant seasonal effects. The shortest {{< acr ACF first_use=false >}}-detected seasonal period sets the input-window length, while longer detected peaks become autoregressive lag-feature candidates.
+
+{{< acr MLVS-PT first_use=false >}}’s three targets ({{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}) require this framework to be extended rather than applied to one representative series. {{< acr Q first_use=false >}} and {{< acr V first_use=false >}} are not guaranteed to share {{< acr P first_use=false >}}’s dominant seasonal or autoregressive structure, so each target is characterised and ranked independently under the same six-measure ensemble and Borda-count fusion, rather than deriving the feature set from a single target and applying it to the other two. The per-target exogenous, calendar, and autoregressive selections are then combined by union across targets, so that a feature or lag relevant to only one of the three is retained for every target rather than discarded because it was not among the highest-ranked candidates for whichever target the selection happened to be based on. The input-window length is likewise set from the maximum of every target’s own {{< acr ACF first_use=false >}}-derived recommendation, so that the window is large enough to cover the shortest seasonal period of all three targets, not only whichever target requires the smallest window. All retained features are standardised prior to model training.
+
+### Evaluation Metrics {#sec-subsec-ch6-metrics}
+
+The proposed framework aims to provide reliable probabilistic forecasts of multiple interdependent {{< acr LV first_use=false >}} variables while supporting uncertainty-aware network operation. Performance is therefore evaluated from four complementary perspectives: univariate probabilistic accuracy, statistical significance, multivariate calibration and dependence modelling, and operational event forecasting. Univariate forecasting performance is evaluated per target using the {{< acr NRMSE first_use=false >}} of the median forecast, together with the {{< acr CRPS first_use=false >}}, {{< acr WS first_use=false >}}, {{< acr NMPI first_use=false >}}, {{< acr PICP first_use=false >}}, and stratified {{< acr CWE first_use=false >}} metrics introduced in @sec-chap-chapter-5. Collectively, these metrics assess point accuracy, distributional accuracy, interval sharpness, empirical coverage, and calibration.
+
+Statistical comparisons are performed on fold-level losses using the {{< acr DM first_use=false >}} test with Benjamini-Hochberg adjustment and the Model {{< acr MCS first_use=false >}} procedure, following @sec-sec-chap7-methodology. Significance testing is conducted on {{< acr NRMSE first_use=false >}}, {{< acr CRPS first_use=false >}}, and {{< acr WS first_use=false >}}, while {{< acr CWE first_use=false >}} is used as a diagnostic measure. Average ranks are reported for descriptive purposes only. Since the framework estimates the joint uncertainty of the target vector, calibration is additionally assessed through the simultaneous coverage rate of the multi-target prediction region, defined as the proportion of forecast instances for which {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} are jointly contained within their prediction intervals.
+
+Quantities that depend on multiple targets or forecast horizons are evaluated using the joint scenarios defined in @sec-sec-ch6-forecast-types. The {{< acr EnS >}} [@gneiting2007strictly] evaluates the overall quality of the joint predictive distribution,
+
+$$
+\textcolor[HTML]{107591}{\mathrm{EnS}} = \frac{1}{M}\sum_{m=1}^{M} \bigl\lVert \textcolor[HTML]{A6662D}{\mathbf{y}}^{(m)}-\textcolor[HTML]{A6662D}{\mathbf{y}}\bigr\rVert - \frac{1}{2M(M-1)} \sum_{m \neq m'} \bigl\lVert \textcolor[HTML]{A6662D}{\mathbf{y}}^{(m)}-\textcolor[HTML]{A6662D}{\mathbf{y}}^{(m')}\bigr\rVert
+$$ {#eq-ch6-energy-score}
+
+while the {{< acr VS >}} [@Scheuerer2015] evaluates the representation of dependence across targets and lead times,
+
+$$
+\textcolor[HTML]{107591}{\mathrm{VS}} = \sum_{i<j} \left( |\textcolor[HTML]{A6662D}{y}_i-\textcolor[HTML]{A6662D}{y}_j|^{\textcolor[HTML]{8D5DC5}{p}} - \frac{1}{M} \sum_{m=1}^{M} |\textcolor[HTML]{A6662D}{y}_i^{(m)}-\textcolor[HTML]{A6662D}{y}_j^{(m)}|^{\textcolor[HTML]{8D5DC5}{p}} \right)^2
+$$ {#eq-ch6-variogram-score}
+
+Both scores are computed using their fair ensemble estimators [@Ferro2014]. To further characterise dependence, the {{< acr DCOR >}} [@Szekely2007] is reported. The apparent power, $\textcolor[HTML]{A6662D}{S}=\sqrt{\textcolor[HTML]{A6662D}{P}^2+\textcolor[HTML]{A6662D}{Q}^2}$, is evaluated using the {{< acr CRPS first_use=false >}} of its scenario distribution. Operational performance is evaluated through transformer-loading and voltage-violation events (@sec-sec-chap6-multi-target-formulation).
+
+Event probabilities are obtained directly from marginal predictive distributions for single-step events and from joint scenarios for multi-step events. Performance is assessed using the {{< acr BS >}},
+
+$$
+\textcolor[HTML]{107591}{\mathrm{BS}} = \frac{1}{N} \sum_{n=1}^{N} (\textcolor[HTML]{A6662D}{p}_n-\textcolor[HTML]{A6662D}{o}_n)^2
+$$ {#eq-ch6-brier-score}
+
+where $\textcolor[HTML]{A6662D}{p}_n$ is the forecast probability of the event and $\textcolor[HTML]{A6662D}{o}_n \in \{0,1\}$ its outcome. Skill is reported through the {{< acr BSS >}},
+
+$$
+\textcolor[HTML]{107591}{\mathrm{BSS}} = 1 - \frac{\textcolor[HTML]{107591}{\mathrm{BS}}}{\textcolor[HTML]{107591}{\mathrm{BS}}_{\mathrm{ref}}},
+$$ {#eq-ch6-brier-skill-score}
+
+where $\textcolor[HTML]{107591}{\mathrm{BS}}_{\mathrm{ref}}$ is the {{< acr BS first_use=false >}} of a constant forecast equal to the climatological event rate of the reference window. A {{< acr BSS first_use=false >}} of one denotes a perfect forecast, zero no improvement over climatology, and negative values a forecast worse than climatology. The {{< acr BS first_use=false >}} is further decomposed into reliability and resolution [@Murphy1977]. The {{< acr REV >}} [@Richardson2000] measures the economic benefit of acting on the forecast for a user who pays a cost $\textcolor[HTML]{8D5DC5}{C}$ to protect against a loss $\textcolor[HTML]{8D5DC5}{L}$,
+
+$$
+\textcolor[HTML]{107591}{\mathrm{REV}} = \frac{\textcolor[HTML]{107591}{E}_{\mathrm{clim}} - \textcolor[HTML]{107591}{E}_{\mathrm{fc}}}{\textcolor[HTML]{107591}{E}_{\mathrm{clim}} - \textcolor[HTML]{107591}{E}_{\mathrm{perf}}},
+$$ {#eq-ch6-relative-economic-value}
+
+where $\textcolor[HTML]{107591}{E}_{\mathrm{fc}}$, $\textcolor[HTML]{107591}{E}_{\mathrm{clim}}$, and $\textcolor[HTML]{107591}{E}_{\mathrm{perf}}$ are the mean expenses of acting on the forecast, on climatology, and on perfect knowledge, respectively, and the forecast user acts whenever the event probability exceeds the cost-loss ratio $\textcolor[HTML]{8D5DC5}{C/L}$. The {{< acr REV first_use=false >}} is one for a perfect forecast and zero for climatology. For ensemble-based probabilities, the fair {{< acr BS first_use=false >}} [@Ferro2014] is used.
+
+### Experimental Protocol {#sec-subsec-ch6-evaluation}
+
+Unless otherwise stated, all experiments employ the rolling-origin backtesting protocol introduced in @sec-chap-chapter3 and subsequently adopted in @sec-chap-chapter-5 and @sec-chap-conformal. For {{< acr MLVS-PT first_use=false >}}, ten evaluation folds are considered using an expanding-window strategy. Each fold comprises a three-month test window, with the forecasting origin advanced by one month between folds. Within each fold, the pre-test data are partitioned into mutually exclusive training ($\textcolor[HTML]{A6662D}{\mathcal{D}}_{\mathrm{train}}$), validation ($\textcolor[HTML]{A6662D}{\mathcal{D}}_{\mathrm{val}}$), calibration ($\textcolor[HTML]{A6662D}{\mathcal{D}}_{\mathrm{cal}}$), and test sets. The training window contains at least twelve months of observations in the first fold and expands over time, while the validation and calibration windows span two and three months, respectively. The calibration set is excluded from model development and supplies the reference event rates and the template days of the empirical copula (@sec-sec-ch6-forecast-types).
+
+The simulated datasets cannot support the same configuration because they span only a single year. Consequently, @sec-chap6-exp-one employs a fixed four-month training window, followed by one-month validation and test windows, with the forecasting origin advanced by one month. This produces five evaluation folds for {{< acr DSS-EU first_use=false >}} and six folds for both {{< acr DSS-UK first_use=false >}} and {{< acr DSS-US first_use=false >}}. No calibration window is reserved for these datasets, so the validation window supplies the reference event rates and the copula template. The resulting data-partitioning schemes are illustrated in @fig-ch6-split-scheme.
+
+::: {#fig-ch6-split-scheme layout="[[80],[80]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_mlvs_pt.svg){#fig-ch6-split-scheme-mlvs}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_dss_us.svg){#fig-ch6-split-scheme-dss-us}
+
+Rolling-origin evaluation schemes for @sec-chap6-exp-one. (a) {{< acr MLVS-PT first_use=false >}}: ten monthly folds with expanding training windows and fixed validation, calibration, and test periods. (b) {{< acr DSS-US first_use=false >}}: six monthly folds with a fixed four-month training window, one-month validation period, and one-month test period ({{< acr DSS-UK first_use=false >}} identical; {{< acr DSS-EU first_use=false >}} five folds). Each row corresponds to a fold.
+:::
+
+The operational assessment presented in @sec-chap6-exp-two introduces a separate protocol, described in that section.
+
+### Experimental Description {#sec-subsec-ch6-protocol}
+
+Three experimental studies are conducted to evaluate the proposed multi-target forecasting framework from complementary perspectives.
+
+The first study establishes a multi-target probabilistic forecasting benchmark by comparing {{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting. To isolate the contribution of the uncertainty-quantification method, all approaches share a common {{< acr MLPF first_use=false >}} backbone, training budget, and optimisation procedure. Any performance differences can therefore be attributed directly to the probabilistic forecasting formulation rather than the underlying forecasting model.
+
+Beyond per-target forecasting accuracy and reliability, the evaluation examines the information provided by each probabilistic forecast representation. Single-target event probabilities are assessed using the {{< acr BS first_use=false >}}, while joint scenarios are evaluated using the {{< acr CRPS first_use=false >}} of apparent power, $S=\sqrt{P^2+Q^2}$, together with the {{< acr EnS first_use=false >}} and {{< acr VS first_use=false >}}. As apparent power is derived from the joint forecasts of {{< acr P first_use=false >}} and {{< acr Q first_use=false >}}, it provides an operationally relevant test of multi-target dependence modelling. Comparisons are performed using independent draws, copula-coupled draws, and the native scenarios generated by the {{< acr BNN first_use=false >}}.
+
+The second study investigates the effect of increasing {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration on forecasting performance. The objective is to assess the robustness of probabilistic forecasts under evolving operating conditions and increasing {{< acr DER first_use=false >}} adoption. This analysis is performed on {{< acr DSS-EU first_use=false >}}, where multiple penetration scenarios are available, using a five-fold rolling-origin backtesting protocol with a minimum six-month training window and a two-month test window.
+
+The final study evaluates the operational value of multi-target probabilistic forecasting for {{< acr LV first_use=false >}} network management. Using the {{< acr DSS-UK first_use=false >}} and {{< acr DSS-US first_use=false >}} datasets, the analysis examines transformer loading, voltage compliance, and hosting-capacity assessment under uncertainty. Each head is scored through the form of forecast it provides: single-step events from its marginal distributions, and sustained or combined events from its joint scenarios, with and without the copula. Forecast quality is assessed by comparing predicted constraint-exceedance probabilities with the observed frequency of violations across the {{< acr EV first_use=false >}} and {{< acr PV first_use=false >}} penetration scenarios of each network.
+
+## Results and Discussion {#sec-sec-ch6-results}
+
+
+
+### Experiment 1: Probabilistic Forecasting Benchmark {#sec-chap6-exp-one}
+
+This experiment evaluates the predictive and probabilistic performance of {{< acr FPQR first_use=false >}} against {{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting across {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, {{< acr DSS-UK first_use=false >}}, and {{< acr DSS-US first_use=false >}}. All methods share a common {{< acr MLPF first_use=false >}} backbone and training budget, allowing differences in performance to be attributed solely to the probabilistic forecasting formulation.
+
+@tbl-ch6-benchmark reports the benchmark results on {{< acr MLVS-PT first_use=false >}}, while @tbl-ch6-benchmark-dss presents the corresponding results for the simulated datasets. Statistical significance is assessed independently for each target and metric using fold-level losses, the {{< acr DM first_use=false >}} test with Benjamini-Hochberg correction, and the 95% {{< acr MCS first_use=false >}}. The final rank column provides a high-level summary only; all conclusions are drawn from the significance tests.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+|  | {{< acr P first_use=false >}} |  |  |  | {{< acr Q first_use=false >}} |  |  |  | {{< acr V first_use=false >}} |  |  |  |  |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Model | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | Rank |
+| {{< acr FPQR first_use=false >}} | **0.265** | **4.664** | **37.11** | **0.827** | **0.218** | **1.191** | **10.12** | 0.846 | 0.413 | 1.098 | 10.49 | 0.708 | **2.46** |
+| {{< acr QR first_use=false >}} | **0.262** | **4.410** | **37.13** | 0.755 | **0.222** | **1.231** | 10.65 | 0.721 | 0.387$^{\uparrow}$ | **0.964$^{\uparrow}$** | **7.35$^{\uparrow}$** | **0.768** | 2.48 |
+| {{< acr BNN first_use=false >}} | **0.255** | **4.460** | **36.84** | 0.793 | **0.226** | **1.301** | **9.35** | 0.848 | 0.401 | 1.150 | 11.38 | 0.609 | 2.57 |
+| Laplace | **0.251** | **4.395** | **37.13** | 0.788 | 0.242 | 1.535$^{\downarrow}$ | 17.16$^{\downarrow}$ | 0.418 | **0.353$^{\uparrow}$** | **0.961$^{\uparrow}$** | 8.44$^{\uparrow}$ | 0.717 | 2.49 |
+
+: Multi-target probabilistic forecasting benchmark on {{< acr MLVS-PT first_use=false >}}. Results are averaged across ten rolling-origin folds. All methods share a common {{< acr MLPF first_use=false >}} backbone and training budget, isolating the contribution of the probabilistic head. Lower {{< acr NRMSE first_use=false >}}, {{< acr CRPS first_use=false >}}, and {{< acr WS first_use=false >}} are better; higher stratified {{< acr CWE first_use=false >}} indicates more consistent calibration. Statistical significance is evaluated using the {{< acr DM first_use=false >}} test and the 95% {{< acr MCS first_use=false >}}. {#tbl-ch6-benchmark tbl-colwidths="[6, 7, 7, 7, 7, 7, 7, 7, 4, 8, 8, 7, 7, 7]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+The benchmark reveals two distinct patterns. On the measured {{< acr MLVS-PT first_use=false >}} dataset, the competing probabilistic formulations exhibit only limited separation, whereas the simulated datasets produce a more consistent ranking that highlights the relative strengths and weaknesses of each uncertainty-quantification approach.
+
+For {{< acr MLVS-PT first_use=false >}}, all four methods perform similarly overall, with average ranks ranging from 2.46 to 2.57. Most statistically significant differences are target-specific rather than systematic across all variables. For {{< acr P first_use=false >}}, all methods belong to the {{< acr MCS first_use=false >}} for {{< acr NRMSE first_use=false >}}, {{< acr CRPS first_use=false >}}, and {{< acr WS first_use=false >}}, indicating no clear performance differences. For {{< acr Q first_use=false >}}, {{< acr FPQR first_use=false >}} achieves the lowest {{< acr CRPS first_use=false >}} and significantly outperforms Laplace forecasting on both {{< acr CRPS first_use=false >}} and {{< acr WS first_use=false >}}, although {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}} remain statistically competitive. In contrast, {{< acr V first_use=false >}} forecasts favour {{< acr QR first_use=false >}} and Laplace forecasting, both of which significantly outperform {{< acr FPQR first_use=false >}} across the principal metrics, with {{< acr QR first_use=false >}} forming the sole member of the {{< acr WS first_use=false >}} {{< acr MCS first_use=false >}}.
+
+The pairwise significance patterns underlying these results are summarised in @fig-ch6-benchmark-significance.
+
+::: {#fig-ch6-benchmark-significance layout="[[30,30,30],[30,30,30],[30,30,30],[30,30,30]]"}
+![{{< acr MLVS-PT first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_p.svg){#fig-ch6-benchmark-sig-mlvs-p}
+
+![{{< acr MLVS-PT first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_q.svg){#fig-ch6-benchmark-sig-mlvs-q}
+
+![{{< acr MLVS-PT first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_v.svg){#fig-ch6-benchmark-sig-mlvs-v}
+
+![{{< acr DSS-EU first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_p.svg){#fig-ch6-benchmark-sig-dsseu-p}
+
+![{{< acr DSS-EU first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_q.svg){#fig-ch6-benchmark-sig-dsseu-q}
+
+![{{< acr DSS-EU first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_v.svg){#fig-ch6-benchmark-sig-dsseu-v}
+
+![{{< acr DSS-UK first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_p.svg){#fig-ch6-benchmark-sig-dssuk-p}
+
+![{{< acr DSS-UK first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_q.svg){#fig-ch6-benchmark-sig-dssuk-q}
+
+![{{< acr DSS-UK first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_v.svg){#fig-ch6-benchmark-sig-dssuk-v}
+
+![{{< acr DSS-US first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_p.svg){#fig-ch6-benchmark-sig-dssus-p}
+
+![{{< acr DSS-US first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_q.svg){#fig-ch6-benchmark-sig-dssus-q}
+
+![{{< acr DSS-US first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_v.svg){#fig-ch6-benchmark-sig-dssus-v}
+
+Pairwise {{< acr DM first_use=false >}} tests on fold-level {{< acr CRPS first_use=false >}} between benchmark methods, evaluated independently for each dataset and target. Light cells indicate statistically significant differences after Benjamini–Hochberg correction ($\textcolor[HTML]{8D5DC5}{\alpha}=0.05$), while dark cells denote pairs that cannot be distinguished.
+:::
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+|  | {{< acr P first_use=false >}} |  |  |  | {{< acr Q first_use=false >}} |  |  |  | {{< acr V first_use=false >}} |  |  |  |  |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Model | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | {{< acr NRMSE first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} | Rank |
+| {{< acr DSS-EU first_use=false >}} |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | **0.143** | **46.958** | 505.65 | 0.676 | **0.199** | 5.673 | 69.97 | 0.715 | **0.151** | 3.88 | 62.76 | 0.576 | 2.98 |
+| {{< acr QR first_use=false >}} | **0.143** | **46.208** | 392.61$^{\uparrow}$ | 0.839 | **0.197** | 5.626 | 61.08$^{\uparrow}$ | 0.837 | **0.152** | **3.43$^{\uparrow}$** | 30.08$^{\uparrow}$ | 0.845 | 1.90 |
+| {{< acr BNN first_use=false >}} | 0.149$^{\downarrow}$ | 51.825$^{\downarrow}$ | 483.80 | 0.729 | **0.208** | 6.814$^{\downarrow}$ | 93.66$^{\downarrow}$ | 0.664 | 0.157 | 3.90 | 40.02$^{\uparrow}$ | 0.718 | 3.48 |
+| Laplace | 0.144 | **46.419** | **346.99$^{\uparrow}$** | **0.900** | **0.199** | **5.560** | **50.18$^{\uparrow}$** | **0.855** | 0.153 | **3.40$^{\uparrow}$** | **26.62$^{\uparrow}$** | **0.907** | **1.63** |
+| {{< acr DSS-UK first_use=false >}} |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | 0.114 | 14.412 | 120.90 | 0.733 | **0.174** | **3.185** | **30.02** | 0.774 | **0.123** | **1.85** | **16.71** | 0.777 | 2.39 |
+| {{< acr QR first_use=false >}} | **0.102** | 14.065 | 166.44$^{\downarrow}$ | 0.582 | **0.184** | **3.416$^{\downarrow}$** | 31.36 | 0.750 | **0.124** | **1.91** | 17.39 | 0.674 | 2.90 |
+| {{< acr BNN first_use=false >}} | **0.108** | 13.531 | 124.09 | 0.782 | **0.213** | **4.393** | 39.57 | 0.769 | 0.158$^{\downarrow}$ | 2.45$^{\downarrow}$ | 19.69 | 0.767 | 2.89 |
+| Laplace | **0.106** | **11.876$^{\uparrow}$** | **91.30$^{\uparrow}$** | **0.913** | **0.194** | **3.641** | **26.68** | **0.836** | **0.125** | **1.84** | **15.10** | **0.811** | **1.82** |
+| {{< acr DSS-US first_use=false >}} |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | **0.161** | **1.431** | 17.51 | 0.622 | **0.200** | **0.359** | 3.06 | 0.775 | **0.180** | **1.23** | **13.95** | 0.712 | 2.24 |
+| {{< acr QR first_use=false >}} | **0.164** | **1.426** | **13.13$^{\uparrow}$** | **0.902** | **0.188** | 0.392 | 4.32$^{\downarrow}$ | 0.455 | **0.182** | **1.23** | **10.44** | **0.795** | 2.21 |
+| {{< acr BNN first_use=false >}} | 0.174$^{\downarrow}$ | 1.663$^{\downarrow}$ | 19.41$^{\downarrow}$ | 0.619 | 0.291$^{\downarrow}$ | 0.513$^{\downarrow}$ | 4.31 | 0.678 | 0.225$^{\downarrow}$ | 1.64$^{\downarrow}$ | 16.79 | 0.648 | 3.50 |
+| Laplace | 0.176$^{\downarrow}$ | 1.517$^{\downarrow}$ | 15.20 | 0.822 | **0.198** | **0.331** | **2.67$^{\uparrow}$** | **0.861** | **0.175** | **1.13** | **8.92** | 0.793 | **2.00** |
+
+: Multi-target probabilistic forecasting benchmark on the simulated datasets, averaged over rolling-origin folds. All methods share a common {{< acr MLPF first_use=false >}} backbone and training budget. Metrics and significance markers follow @tbl-ch6-benchmark. {#tbl-ch6-benchmark-dss tbl-colwidths="[5, 7, 8, 8, 7, 7, 8, 8, 7, 7, 7, 8, 7, 6]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+The simulated records produce a clearer and more consistent ranking than the measured data. Laplace forecasting achieves the best overall performance, attaining the lowest average rank on all three datasets (1.63, 1.82, and 2.00) and forming the sole member of the {{< acr WS first_use=false >}} {{< acr MCS first_use=false >}} for all targets on {{< acr DSS-EU first_use=false >}} and for {{< acr P first_use=false >}} on {{< acr DSS-UK first_use=false >}}.
+
+On {{< acr DSS-EU first_use=false >}}, both Laplace forecasting and {{< acr QR first_use=false >}} significantly outperform {{< acr FPQR first_use=false >}} on {{< acr WS first_use=false >}} across all targets, although the point forecasts of {{< acr FPQR first_use=false >}} and {{< acr QR first_use=false >}} remain statistically indistinguishable. On {{< acr DSS-UK first_use=false >}}, {{< acr FPQR first_use=false >}} ranks second overall (2.39), shares the {{< acr WS first_use=false >}} {{< acr MCS first_use=false >}} with Laplace forecasting for {{< acr Q first_use=false >}} and {{< acr V first_use=false >}}, and significantly outperforms {{< acr QR first_use=false >}} on {{< acr P first_use=false >}} {{< acr WS first_use=false >}} and {{< acr Q first_use=false >}} {{< acr CRPS first_use=false >}}. On {{< acr DSS-US first_use=false >}}, {{< acr FPQR first_use=false >}} attains the lowest {{< acr P first_use=false >}} {{< acr NRMSE first_use=false >}} and remains within the {{< acr CRPS first_use=false >}} {{< acr MCS first_use=false >}} for all targets, while {{< acr QR first_use=false >}} and Laplace forecasting achieve the strongest interval performance for {{< acr P first_use=false >}} and {{< acr Q first_use=false >}}, respectively. In contrast, {{< acr BNN first_use=false >}} consistently ranks lowest on {{< acr DSS-EU first_use=false >}} and {{< acr DSS-US first_use=false >}}.
+
+The contrast between {{< acr MLVS-PT first_use=false >}} and the simulated datasets is informative. Whereas the measured data show little separation between probabilistic formulations, the simulated datasets reveal clearer differences in calibration and probabilistic performance, indicating that the benefits of uncertainty quantification become more apparent as forecasting complexity increases.
+
+Across the simulated datasets, Laplace forecasting delivers the strongest overall performance, particularly in interval quality, while {{< acr FPQR first_use=false >}} remains competitive in point and distributional accuracy. In contrast, {{< acr BNN first_use=false >}} offers no consistent advantage over the simpler formulations. These results suggest that, once the forecasting backbone is fixed, forecast quality is largely determined by the probabilistic formulation, motivating the subsequent analyses of calibration robustness and operational value.
+
+@fig-ch6-example-dssus show representative forecasts for the test day on which the weakest-performing method achieved the highest joint coverage across {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. On {{< acr MLVS-PT first_use=false >}}, {{< acr FPQR first_use=false >}} and {{< acr QR first_use=false >}} both capture all observations, but {{< acr FPQR first_use=false >}} achieves this with narrower intervals. Laplace forecasting produces the sharpest intervals yet exhibits undercoverage on all three targets. On {{< acr DSS-US first_use=false >}}, all methods closely follow the daily profiles and achieve high coverage, with {{< acr QR first_use=false >}} producing the widest prediction intervals.
+
+::: {#fig-ch6-example-dssus layout="[[32,32,32],[32,32,32],[32,32,32],[32,32,32]]"}
+![{{< acr FPQR first_use=false >}} - {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_fpqr_anchor_p.svg)
+
+![{{< acr FPQR first_use=false >}} - {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_fpqr_anchor_q.svg)
+
+![{{< acr FPQR first_use=false >}} - {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_fpqr_anchor_v.svg)
+
+![{{< acr QR first_use=false >}} - {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_qr_p.svg)
+
+![{{< acr QR first_use=false >}} - {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_qr_q.svg)
+
+![{{< acr QR first_use=false >}} - {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_qr_v.svg)
+
+![{{< acr BNN first_use=false >}} - {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_bnn_p.svg)
+
+![{{< acr BNN first_use=false >}} - {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_bnn_q.svg)
+
+![{{< acr BNN first_use=false >}} - {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_bnn_v.svg)
+
+![Laplace - {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_laplace_p.svg)
+
+![Laplace - {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_laplace_q.svg)
+
+![Laplace - {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_example_dssus_laplace_v.svg)
+
+Day-ahead forecasts and 90% prediction intervals on {{< acr DSS-US first_use=false >}} for 5 October 2019. Columns correspond to the target variables ({{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}), while rows correspond to the probabilistic forecasting methods ({{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace). The day shown was selected as the test day on which the weakest-performing method achieved the highest joint interval coverage across all three targets.
+:::
+
+#### Dependence Structure and Joint Coverage
+
+The benchmark results presented in @tbl-ch6-benchmark and @tbl-ch6-benchmark-dss establish the marginal accuracy and calibration of each forecasting method. However, operational decisions depend on the joint behaviour of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. A method that performs well on individual targets may still provide unreliable joint uncertainty estimates if dependencies between variables are not adequately represented. To assess this aspect, @tbl-ch6-benchmark-joint reports each target’s marginal {{< acr PICP first_use=false >}}, exact joint coverage, the {{< acr EnS first_use=false >}} of the joint predictive distribution, and the {{< acr BSS first_use=false >}} of the predicted probability that apparent power exceeds a thermal threshold.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Model | {{< acr PICP first_use=false >}} ({{< acr P first_use=false >}}) | {{< acr PICP first_use=false >}} ({{< acr Q first_use=false >}}) | {{< acr PICP first_use=false >}} ({{< acr V first_use=false >}}) | Joint coverage | {{< acr EnS first_use=false >}} | {{< acr BSS first_use=false >}} |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | 0.844 | 0.839 | 0.683 | 0.500 | 5.482 | 0.212 |
+| {{< acr QR first_use=false >}} | 0.955 | 0.981 | **0.860** | **0.808** | 5.274 | 0.269 |
+| {{< acr BNN first_use=false >}} | **0.874** | **0.921** | 0.614 | 0.519 | 5.218 | 0.148 |
+| Laplace | 0.770 | 0.476 | 0.760 | 0.285 | **5.159** | **0.335** |
+| {{< acr DSS-EU first_use=false >}} |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | 0.708 | 0.760 | 0.600 | 0.487 | 50.587 | 0.063 |
+| {{< acr QR first_use=false >}} | 0.972 | **0.927** | 0.964 | **0.918** | 49.935 | 0.082 |
+| {{< acr BNN first_use=false >}} | 0.789 | 0.743 | 0.787 | 0.678 | 53.454 | 0.019 |
+| Laplace | **0.865** | 0.855 | **0.884** | 0.806 | **48.159** | **0.086** |
+| {{< acr DSS-UK first_use=false >}} |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | **0.904** | 0.772 | 0.827 | 0.598 | 15.866 | -0.221 |
+| {{< acr QR first_use=false >}} | 0.998 | **0.934** | **0.973** | **0.909** | 16.176 | -0.154 |
+| {{< acr BNN first_use=false >}} | 0.970 | 0.764 | 0.821 | 0.633 | 15.225 | -0.083 |
+| Laplace | 0.908 | 0.865 | 0.801 | 0.667 | **13.319** | **0.004** |
+| {{< acr DSS-US first_use=false >}} |  |  |  |  |  |  |
+| {{< acr FPQR first_use=false >}} | 0.704 | **0.897** | 0.717 | 0.528 | **1.596** | 0.067 |
+| {{< acr QR first_use=false >}} | **0.933** | 0.970 | **0.917** | **0.871** | 1.622 | 0.094 |
+| {{< acr BNN first_use=false >}} | 0.695 | 0.822 | 0.631 | 0.476 | 1.832 | 0.010 |
+| Laplace | 0.850 | 0.867 | 0.801 | 0.667 | 1.623 | **0.099** |
+
+: Marginal coverage {{< acr PICP first_use=false >}}, exact joint coverage of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} (nominal 90%), {{< acr EnS first_use=false >}} of the joint predictive distribution, and {{< acr BSS first_use=false >}} for predicting apparent-power exceedance above the 98th percentile. Lower {{< acr EnS first_use=false >}} and higher {{< acr BSS first_use=false >}} indicate better performance. Bold identifies the best-performing method within each dataset. {#tbl-ch6-benchmark-joint tbl-colwidths="[10, 13, 13, 13, 21, 15, 13]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+No method consistently attains nominal joint coverage, with the exception of {{< acr QR first_use=false >}} on {{< acr DSS-EU first_use=false >}} and {{< acr DSS-UK first_use=false >}} (@tbl-ch6-benchmark-joint and @fig-ch6-joint-coverage). On {{< acr MLVS-PT first_use=false >}}, {{< acr QR first_use=false >}} achieves the highest joint coverage (0.808), although this largely results from conservative marginal intervals rather than improved calibration.
+
+A similar pattern is observed on the simulated datasets, where {{< acr QR first_use=false >}} attains the highest joint coverage through substantial marginal over-coverage. In contrast, the lower joint coverage of {{< acr FPQR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting can be traced to under-coverage in one or more target variables, particularly {{< acr V first_use=false >}} for {{< acr FPQR first_use=false >}} and {{< acr BNN first_use=false >}}, and {{< acr Q first_use=false >}} for Laplace forecasting.
+
+::: {#fig-ch6-benchmark-joint-datasets layout="[[31,31,31]]"}
+![Joint coverage](../figures/chapter-6/fig_ch6_fixed_joint_coverage.svg){#fig-ch6-joint-coverage}
+
+![{{< acr EnS first_use=false >}} relative to {{< acr QR first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_energy_relative.svg){#fig-ch6-joint-energy}
+
+![{{< acr BSS first_use=false >}}, thermal overload](../figures/chapter-6/fig_ch6_fixed_brier_skill.svg){#fig-ch6-joint-brier}
+
+Joint probabilistic performance across datasets. (a) Exact joint coverage of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}, with the nominal 90% level shown by the dashed line. (b) {{< acr EnS first_use=false >}} relative to {{< acr QR first_use=false >}} (values below one indicate improvement). (c) {{< acr BSS first_use=false >}} for predicting thermal overload events (positive values indicate improvement over the base-rate forecast).
+:::
+
+The discrepancy between marginal and joint coverage is expected, as simultaneously covering {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} requires all three intervals to be correct for the same forecast instance. Consistent with the benchmark results, Laplace forecasting achieves the lowest {{< acr EnS first_use=false >}} on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-UK first_use=false >}}, with statistically significant improvements over {{< acr FPQR first_use=false >}} on the latter two datasets, whereas {{< acr FPQR first_use=false >}} attains the lowest {{< acr EnS first_use=false >}} on {{< acr DSS-US first_use=false >}}. For transformer-overload forecasting, {{< acr BSS first_use=false >}} is positive on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-US first_use=false >}} for all methods, while on {{< acr DSS-UK first_use=false >}} only Laplace forecasting achieves a marginally positive skill score (@fig-ch6-joint-energy and @fig-ch6-joint-brier).
+
+These results indicate that marginal calibration metrics alone provide an incomplete assessment of operational forecast quality, particularly when decisions depend on multiple interdependent network variables and their joint behaviour.
+
+::: {#fig-ch6-benchmark-fold-coverage layout="[[48,48],[48,48]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_fold_coverage.svg){#fig-ch6-fold-coverage-mlvs}
+
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_fold_coverage.svg){#fig-ch6-fold-coverage-dsseu}
+
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_fold_coverage.svg){#fig-ch6-fold-coverage-dssuk}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_fold_coverage.svg){#fig-ch6-fold-coverage-dssus}
+
+Exact joint coverage per fold (columns, labelled by the start of each fold’s test window) and method (rows), per record. The colour is centred on the nominal 90%: orange below it, white at it, teal above it.
+:::
+
+The aggregate metrics conceal substantial temporal variation in joint calibration. @fig-ch6-benchmark-fold-coverage shows that joint coverage remains relatively stable on {{< acr MLVS-PT first_use=false >}} and {{< acr DSS-EU first_use=false >}}, but varies considerably across folds on {{< acr DSS-US first_use=false >}}. The largest variation occurs for {{< acr FPQR first_use=false >}} and {{< acr BNN first_use=false >}} on {{< acr MLVS-PT first_use=false >}}, where joint coverage increases from winter to summer as voltage coverage improves. These results indicate that joint calibration is sensitive to seasonal changes and distribution shift, particularly when voltage behaviour differs from that observed during training.
+
+To examine whether the limited joint coverage arises from unmodelled dependence, {{< acr DCOR first_use=false >}} is computed between {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} and between their forecast errors as depicted in @fig-ch6-benchmark-correlation. As all benchmark methods construct predictive intervals independently for each target, residual dependence in the errors represents joint behaviour that is not captured by the predictive distributions.
+
+::: {#fig-ch6-benchmark-correlation layout="[[75],[75],[75],[75]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_correlation.svg){#fig-ch6-correlation-mlvs}
+
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_correlation.svg){#fig-ch6-correlation-dsseu}
+
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_correlation.svg){#fig-ch6-correlation-dssuk}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_correlation.svg){#fig-ch6-correlation-dssus}
+
+Distance correlation between observed variables and forecast errors. Residual error dependence indicates joint behaviour not captured by independently modelled predictive intervals.
+:::
+
+On {{< acr MLVS-PT first_use=false >}} (@fig-ch6-correlation-mlvs) the errors are only weakly dependent: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} value falls from $0.30$ observed to between $0.05$ ({{< acr BNN first_use=false >}}) and $0.19$ ({{< acr FPQR first_use=false >}}), and no pair exceeds $0.27$, so treating the targets as independent costs little there.
+
+On {{< acr DSS-EU first_use=false >}} and {{< acr DSS-US first_use=false >}} (@fig-ch6-correlation-dsseu and @fig-ch6-correlation-dssus) the errors keep almost all of the observed dependence ({{< acr P first_use=false >}}-{{< acr V first_use=false >}} $0.96$ to $0.98$ against $0.99$, and $0.60$ to $0.66$ against $0.75$), because {{< acr V first_use=false >}} follows {{< acr P first_use=false >}} and {{< acr Q first_use=false >}} through the power flow and an error in one propagates to the other. {{< acr DSS-UK first_use=false >}} (@fig-ch6-correlation-dssuk) lies between: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} dependence of the errors ($0.12$ to $0.29$) is well below the observed $0.53$, while the {{< acr Q first_use=false >}}-{{< acr V first_use=false >}} dependence ($0.32$ to $0.59$) matches or exceeds the observed $0.33$. Independent marginals are therefore a reasonable approximation on the measured record but discard substantial dependence on the simulated feeders, where {{< acr V first_use=false >}} is set by the power flow.
+
+::: {#fig-ch6-benchmark-clouds layout="[[75],[75],[75],[75]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_clouds_pv.svg){#fig-ch6-clouds-mlvs}
+
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_clouds_pv.svg){#fig-ch6-clouds-dsseu}
+
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_clouds_pv.svg){#fig-ch6-clouds-dssuk}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_clouds_pv.svg){#fig-ch6-clouds-dssus}
+
+Illustrative joint distributions of {{< acr P first_use=false >}} and {{< acr V first_use=false >}} for a representative forecast window. Ellipse orientation indicates dependence and ellipse size indicates forecast uncertainty.
+:::
+
+@fig-ch6-benchmark-clouds illustrates the practical implications of these dependence structures. On the simulated datasets, the implied joint distributions exhibit clear tilting, reflecting the strong relationship between load and voltage. In contrast, the nearly circular regions on {{< acr MLVS-PT first_use=false >}} indicate weak residual coupling. Consequently, events involving simultaneous changes in multiple variables are far more sensitive to dependence modelling on the simulated feeders than on the measured network.
+
+These findings demonstrate that the principal limitation of the benchmark methods is not marginal forecast accuracy but the absence of calibrated joint uncertainty representation. Because the shortfall arises from combining independently calibrated marginal intervals rather than from poor target-wise performance, further improvements in marginal forecasting alone are unlikely to resolve the problem. The marginal intervals carry no information on how the targets move together, so the remainder of this experiment examines what each type of output provides on its own and how joint scenarios can be built from it.
+
+#### Single-Target Event Probabilities {#sec-subsec-ch6-single-target}
+
+Each forecasting head directly provides the probability that a target exceeds a threshold at a given lead time: the quantile heads through the interpolated {{< acr CDF first_use=false >}} of @eq-ch6-quantile-cdf, Laplace through its closed-form distribution, and the {{< acr BNN first_use=false >}} through the fraction of scenarios exceeding the threshold. @tbl-ch6-single-target reports the {{< acr BSS first_use=false >}} of three tail events, {{< acr P first_use=false >}} or {{< acr Q first_use=false >}} above the 90th percentile and {{< acr V first_use=false >}} below the 10th percentile of the reference window, relative to the climatological event rate.
+
+| Dataset | Model | {{< acr P first_use=false >}} | {{< acr Q first_use=false >}} | {{< acr V first_use=false >}} |
+|:--|:--|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr FPQR first_use=false >}} | 0.25 | **0.15** | 0.14 |
+|  | {{< acr QR first_use=false >}} | 0.09 | **-0.01** | **0.21** |
+|  | Laplace | **0.27** | **0.25** | **0.29** |
+|  | {{< acr BNN first_use=false >}} | 0.05 | 0.02 | 0.18 |
+| {{< acr DSS-EU first_use=false >}} | {{< acr FPQR first_use=false >}} | **0.32** | **0.27** | $-$0.01 |
+|  | {{< acr QR first_use=false >}} | **0.32** | **0.27** | **0.32** |
+|  | Laplace | **0.31** | **0.30** | **0.31** |
+|  | {{< acr BNN first_use=false >}} | 0.16 | $-$0.02 | 0.13 |
+| {{< acr DSS-UK first_use=false >}} | {{< acr FPQR first_use=false >}} | **0.31** | **0.43** | **0.49** |
+|  | {{< acr QR first_use=false >}} | **0.32** | 0.23 | **0.42** |
+|  | Laplace | 0.25 | **0.44** | **0.35** |
+|  | {{< acr BNN first_use=false >}} | **0.29** | 0.06 | 0.11 |
+| {{< acr DSS-US first_use=false >}} | {{< acr FPQR first_use=false >}} | **0.10** | 0.03 | 0.07 |
+|  | {{< acr QR first_use=false >}} | **0.13** | 0.09 | **0.20** |
+|  | Laplace | **0.14** | **0.16** | **0.10** |
+|  | {{< acr BNN first_use=false >}} | $-$0.02 | $-$0.19 | $-$0.22 |
+
+: {{< acr BSS first_use=false >}} of single-target tail events ({{< acr P first_use=false >}} and {{< acr Q first_use=false >}} above the 90th percentile, {{< acr V first_use=false >}} below the 10th) against the climatological rate. Bold marks the heads retained in the {{< acr MCS first_use=false >}} on per-day {{< acr BS first_use=false >}}. {#tbl-ch6-single-target tbl-colwidths="[18, 18, 21, 23, 21]"}
+
+Laplace forecasting is retained in the {{< acr MCS first_use=false >}} for eleven of the twelve record-target pairs, compared with nine for {{< acr QR first_use=false >}}, seven for {{< acr FPQR first_use=false >}}, and one for {{< acr BNN first_use=false >}}. The parametric formulation therefore provides the most consistent tail-event probabilities across records, despite its weaker interval calibration on some targets. {{< acr FPQR first_use=false >}} achieves the highest skill on {{< acr DSS-UK first_use=false >}} for both {{< acr Q first_use=false >}} and {{< acr V first_use=false >}}, whereas {{< acr BNN first_use=false >}} consistently delivers the lowest event-prediction skill and produces negative {{< acr BSS first_use=false >}} values for all three targets on {{< acr DSS-US first_use=false >}}. Overall, no forecasting head dominates across every target and dataset; however, the results indicate that reliable threshold-exceedance probabilities depend more on tail calibration than on increased probabilistic flexibility, making the Laplace formulation the most robust choice for single-target decision support.
+
+#### Joint Scenarios and the Empirical Copula {#sec-subsec-ch6-copula}
+
+Quantities that combine multiple targets or forecast horizons, such as apparent power, sustained overloads, or voltage during high-load periods, require joint scenarios. @fig-ch6-copula illustrates two ways of constructing them from {{< acr FPQR first_use=false >}} marginals. Both approaches use identical marginal values at each lead time and differ only in their dependence structure. Independent draws connect values at random, whereas the Schaake shuffle orders them according to the ranks of recent observed days (@eq-ch6-schaake), preserving the temporal persistence observed in historical load profiles.
+
+::: {#fig-ch6-copula layout="[[45,45]]"}
+![Independent draws](../figures/chapter-6/fig_ch6_copula_fpqr_p_independent.svg){#fig-ch6-copula-independent}
+
+![Schaake shuffle](../figures/chapter-6/fig_ch6_copula_fpqr_p_schaake.svg){#fig-ch6-copula-schaake}
+
+Four joint scenarios of {{< acr P first_use=false >}} drawn from {{< acr FPQR first_use=false >}}’s marginal distributions on {{< acr MLVS-PT first_use=false >}}, 12 September 2021, over its 90% interval. Both panels use the same values in each half-hour; the Schaake shuffle orders them by the ranks of recent observed days.
+:::
+
+@tbl-ch6-copula reports the change in each combined-target score when independent draws are replaced by Schaake-coupled draws of the same marginals.
+
+| Dataset | Model | {{< acr CRPS first_use=false >}} ($\textcolor[HTML]{A6662D}{S}$) | {{< acr EnS first_use=false >}} | {{< acr VS first_use=false >}} |
+|:--|:--|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr FPQR first_use=false >}} | $+$0.1$^{\ast}$ | $+$0.7$^{\ast}$ | $-$7.9$^{\ast}$ |
+|  | {{< acr QR first_use=false >}} | $+$0.1$^{\ast}$ | $+$0.4$^{\ast}$ | $-$14.8$^{\ast}$ |
+|  | Laplace | $-$0.0$^{\ast}$ | $+$0.3$^{\ast}$ | $-$3.7$^{\ast}$ |
+|  | {{< acr BNN first_use=false >}} | $+$0.1$^{\ast}$ | $+$0.4$^{\ast}$ | $-$7.2$^{\ast}$ |
+| {{< acr DSS-EU first_use=false >}} | {{< acr FPQR first_use=false >}} | $-$0.1$^{\ast}$ | $-$1.0$^{\ast}$ | $-$1.1$^{\ast}$ |
+|  | {{< acr QR first_use=false >}} | $-$0.1 | $-$6.2$^{\ast}$ | $-$5.8$^{\ast}$ |
+|  | Laplace | $-$0.2$^{\ast}$ | $-$4.3$^{\ast}$ | $-$2.3$^{\ast}$ |
+|  | {{< acr BNN first_use=false >}} | $-$0.1$^{\ast}$ | $-$2.0$^{\ast}$ | $-$1.7$^{\ast}$ |
+| {{< acr DSS-UK first_use=false >}} | {{< acr FPQR first_use=false >}} | $-$0.1 | $+$0.6$^{\ast}$ | $-$5.0$^{\ast}$ |
+|  | {{< acr QR first_use=false >}} | $-$0.5$^{\ast}$ | $-$0.7$^{\ast}$ | $-$12.6$^{\ast}$ |
+|  | Laplace | $+$0.7$^{\ast}$ | $+$0.4$^{\ast}$ | $-$2.8$^{\ast}$ |
+|  | {{< acr BNN first_use=false >}} | $-$0.7$^{\ast}$ | $+$0.4$^{\ast}$ | $-$5.9$^{\ast}$ |
+| {{< acr DSS-US first_use=false >}} | {{< acr FPQR first_use=false >}} | $-$0.2 | $-$0.2$^{\ast}$ | $-$6.1$^{\ast}$ |
+|  | {{< acr QR first_use=false >}} | $+$0.0 | $-$2.4$^{\ast}$ | $-$15.4$^{\ast}$ |
+|  | Laplace | $-$0.2$^{\ast}$ | $-$0.8$^{\ast}$ | $-$3.3$^{\ast}$ |
+|  | {{< acr BNN first_use=false >}} | $-$2.0$^{\ast}$ | $-$0.9$^{\ast}$ | $-$3.3$^{\ast}$ |
+
+: Change (%) in the {{< acr CRPS first_use=false >}} of apparent power $\textcolor[HTML]{A6662D}{S}$, the {{< acr EnS first_use=false >}} across targets, and the {{< acr VS first_use=false >}} across targets and lead times when independent draws are replaced by Schaake-coupled draws. Negative values favour the copula; $^{\ast}$ marks a significant {{< acr DM first_use=false >}} test on per-day losses (Benjamini-Hochberg, 5%). {#tbl-ch6-copula tbl-colwidths="[23, 23, 17, 17, 20]"}
+
+The empirical copula improves the {{< acr VS first_use=false >}} significantly for every forecasting head and dataset, reducing the score by 1.1–15.4%. Dependence across forecast horizons therefore remains important regardless of the probabilistic representation. Across targets, the benefit depends on the network. Consistent with the dependence analysis (@fig-ch6-benchmark-correlation), the copula improves the {{< acr EnS first_use=false >}} on {{< acr DSS-EU first_use=false >}} and {{< acr DSS-US first_use=false >}}, where voltage remains strongly coupled to active and reactive power, but provides little or no benefit on {{< acr MLVS-PT first_use=false >}}, where residual dependence is weak. Changes in the {{< acr CRPS first_use=false >}} of apparent power remain small throughout, indicating that dependence primarily affects joint forecast quality rather than marginal quantities derived from a small number of variables.
+
+The native {{< acr BNN first_use=false >}} scenarios do not outperform Schaake-coupled scenarios generated from the same marginal distributions. They consistently yield worse {{< acr VS first_use=false >}} values and are only competitive on records where the empirical copula provides little benefit. This suggests that the dependence induced by a limited number of weight draws is weaker than the dependence captured by recent observations. Consequently, the ability to generate native scenarios does not confer a clear advantage, and empirical copulas offer an effective and computationally inexpensive mechanism for constructing joint forecasts from either quantile- or distribution-based outputs.
+
+The benchmark therefore provides qualified support for **RQ4**. Under a common {{< acr MLPF first_use=false >}} backbone, {{< acr FPQR first_use=false >}} remains competitive with established probabilistic forecasting approaches but does not consistently outperform them. More importantly, the forecasting heads differ less in predictive accuracy than in the information their outputs provide. The Laplace formulation yields the most consistent single-target event probabilities, {{< acr QR first_use=false >}} achieves the joint coverage closest to nominal, and none of the native outputs represents dependence across targets and lead times more effectively than an empirical copula derived from recent observations. These findings indicate that, for multi-target forecasting, the construction of joint scenarios is at least as important as the choice of probabilistic head.
+
+The preceding analysis focuses on current operating conditions. However, increasing {{< acr DER first_use=false >}} adoption is expected to alter both the uncertainty and dependence structure of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}. Experiment 2 (@sec-chap6-exp-penetration) therefore investigates how probabilistic forecasting performance evolves under increasing {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration using the {{< acr DSS-EU first_use=false >}} dataset.
+
+### Experiment 2: Impact of PV and EV Penetration on Forecasting Performance {#sec-chap6-exp-penetration}
+
+The second experiment examines the effect of increasing {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration on forecasting performance, thereby evaluating the behaviour of the proposed framework under future operating conditions characterised by growing {{< acr DER first_use=false >}} adoption. Collectively, these analyses address the first component of **RQ4**, namely whether the multi-target extension of {{< acr FPQR first_use=false >}} can provide reliable probabilistic forecasts of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} relative to established probabilistic forecasting approaches.
+
+To assess the robustness of the forecasting framework under evolving network conditions, this experiment evaluates performance across increasing levels of {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration. The results reveal a clear asymmetry between the forecasting impacts of distributed generation and load electrification. Across all target variables, increasing {{< acr EV first_use=false >}} penetration substantially worsens forecasting performance more than increasing {{< acr PV first_use=false >}} penetration.
+
+The penetration analysis reveals a clear asymmetry between the forecasting impacts of distributed generation and load electrification. Across all target variables, increasing {{< acr EV first_use=false >}} penetration produces a substantially greater deterioration in forecasting performance than increasing {{< acr PV first_use=false >}} penetration. This behaviour is consistently observed across deterministic and probabilistic evaluation metrics, including {{< acr NRMSE first_use=false >}}, {{< acr NMPI first_use=false >}}, {{< acr PICP first_use=false >}}, and {{< acr WS first_use=false >}}, shown in @fig-ch6-penetration-nrmse and @fig-ch6-penetration-probabilistic.
+
+::: {#fig-ch6-penetration-nrmse layout="[[30,30,30]]"}
+![{{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_p_nrmse.svg){#fig-penetration-nrmse-p}
+
+![{{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_q_nrmse.svg){#fig-penetration-nrmse-q}
+
+![{{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_v_nrmse.svg){#fig-penetration-nrmse-v}
+
+{{< acr NRMSE first_use=false >}} against {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration, {{< acr DSS-EU first_use=false >}}, for (a) {{< acr P first_use=false >}}, (b) {{< acr Q first_use=false >}}, and (c) {{< acr V first_use=false >}}. Each curve varies one axis with the other fixed at 0%.
+:::
+
+The effect of increasing {{< acr DER first_use=false >}} penetration on deterministic forecasting performance is shown in @fig-ch6-penetration-nrmse. A clear asymmetry is observed between {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} adoption, with forecasting accuracy exhibiting substantially greater sensitivity to increasing {{< acr EV first_use=false >}} penetration across all target variables. For {{< acr P first_use=false >}} (@fig-penetration-nrmse-p), {{< acr NRMSE first_use=false >}} increases sharply up to 20% penetration for both technologies. Beyond this point, the effect of {{< acr PV first_use=false >}} penetration largely stabilises, whereas the error associated with {{< acr EV first_use=false >}} penetration continues to grow, reaching approximately twice the no-{{< acr DER first_use=false >}} baseline at 80% penetration. A more pronounced divergence is evident for {{< acr Q first_use=false >}} (@fig-penetration-nrmse-q), where {{< acr PV first_use=false >}} penetration has negligible effect while {{< acr EV first_use=false >}} penetration increases {{< acr NRMSE first_use=false >}} by approximately sixfold.
+
+::: {#fig-ch6-penetration-probabilistic layout="[[30,30,30],[30,30,30],[30,30]]"}
+![{{< acr NMPI first_use=false >}} - $\textcolor[HTML]{A6662D}{P}$](../figures/chapter-6/fig_ch6_penetration_p_nmpi.svg){#fig-penetration-nmpi-p}
+
+![{{< acr NMPI first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_nmpi.svg){#fig-penetration-nmpi-q}
+
+![{{< acr NMPI first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_nmpi.svg){#fig-penetration-nmpi-v}
+
+![{{< acr PICP first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_pic.svg){#fig-penetration-picp-q}
+
+![{{< acr PICP first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_pic.svg){#fig-penetration-picp-v}
+
+![{{< acr WS first_use=false >}} - P](../figures/chapter-6/fig_ch6_penetration_p_ws.svg){#fig-penetration-ws-p}
+
+![{{< acr WS first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_ws.svg){#fig-penetration-ws-q}
+
+![{{< acr WS first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_ws.svg){#fig-penetration-ws-v}
+
+Impact of {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration on probabilistic forecasting performance in {{< acr DSS-EU first_use=false >}}. Rows correspond to {{< acr NMPI first_use=false >}}, {{< acr PICP first_use=false >}}, and {{< acr WS first_use=false >}}, while columns correspond to $\textcolor[HTML]{A6662D}{P}$ , $\textcolor[HTML]{A6662D}{Q}$, and $\textcolor[HTML]{A6662D}{V}$. Each curve varies one penetration axis while the other is fixed at 0%.
+:::
+
+{{< acr V first_use=false >}} forecasting (@fig-penetration-nrmse-v) exhibits a similar pattern. Increasing {{< acr PV first_use=false >}} penetration produces only minor changes in forecast accuracy, whereas increasing {{< acr EV first_use=false >}} penetration leads to a consistent deterioration across the full penetration range. This behaviour is consistent with the characteristics of {{< acr LV first_use=false >}} distribution networks discussed in @sec-sec-chap6-multi-target-formulation, where {{< acr V first_use=false >}} is strongly influenced by feeder loading conditions that are directly affected by {{< acr EV first_use=false >}} charging demand. In contrast, {{< acr PV first_use=false >}} generation primarily offsets local demand and therefore introduces comparatively smaller changes to the {{< acr V first_use=false >}} profiles being forecast. Overall, these results indicate that electrification-driven load growth introduces substantially greater forecasting complexity than the distributed generation scenarios considered, with the strongest effects observed for {{< acr Q first_use=false >}} and {{< acr V first_use=false >}}.
+
+The deterioration in deterministic forecasting performance observed in @fig-ch6-penetration-nrmse is also evident in the probabilistic results shown in @fig-ch6-penetration-probabilistic. As {{< acr DER first_use=false >}} penetration increases, {{< acr NMPI first_use=false >}} widens across all targets, indicating greater predictive uncertainty. Consistent with the {{< acr NRMSE first_use=false >}} results, this effect is substantially more pronounced under {{< acr EV first_use=false >}} penetration than under {{< acr PV first_use=false >}} penetration. Although {{< acr PICP first_use=false >}} generally improves with penetration, particularly for {{< acr P first_use=false >}} and {{< acr V first_use=false >}}, these gains are achieved primarily through wider prediction intervals, illustrating the trade-off between calibration and sharpness. This trade-off is reflected in the {{< acr WS first_use=false >}} results. While higher penetration levels improve coverage, the associated increase in interval width leads to poorer {{< acr WS first_use=false >}}, especially under {{< acr EV first_use=false >}} penetration, indicating that the loss of sharpness outweighs the gains in calibration.
+
+The penetration analysis complements the benchmark comparison by evaluating forecasting performance under progressively more challenging operating conditions. Consistent with the baseline results, {{< acr Q first_use=false >}} and {{< acr V first_use=false >}} remain the most difficult targets to predict, with their forecasting performance exhibiting the greatest sensitivity to network changes. Although increasing {{< acr PV first_use=false >}} penetration produces only limited degradation, increasing {{< acr EV first_use=false >}} penetration consistently worsens both deterministic and probabilistic forecasting performance. The magnitude of this effect suggests that electrification-driven load growth introduces substantially greater predictive uncertainty than the distributed generation scenarios considered. These findings reinforce the suitability of {{< acr FPQR first_use=false >}} for multi-target probabilistic forecasting while emphasising the importance of accurately modelling {{< acr EV first_use=false >}} charging behaviour in future distribution network applications.
+
+### Experiment 3: Operational Decision-Making Assessment {#sec-chap6-exp-two}
+
+This experiment evaluates whether differences between probabilistic forecast representations translate into differences in operational decision-making, addressing the second component of **RQ4**. The four forecasting heads are trained using the fixed configurations established in @sec-chap6-exp-one and evaluated across the {{< acr DSS-UK first_use=false >}} and {{< acr DSS-US first_use=false >}} networks under increasing {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration. Performance is assessed on transformer-loading and voltage-violation events derived from joint forecasts of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}.
+
+Event probabilities are estimated from 200 joint scenarios generated by each forecasting head. For {{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, and Laplace forecasting, scenarios are constructed using Schaake-coupled draws, while the {{< acr BNN first_use=false >}} is evaluated using its native scenario paths. The thermal limit of each network is fixed at the 98th percentile of apparent power under the corresponding zero-{{< acr DER first_use=false >}} scenario, ensuring that event frequency increases naturally with penetration level. Three event types are considered: instantaneous overloads, sustained overloads lasting at least two hours, and customer-voltage violations on {{< acr DSS-UK first_use=false >}}.
+
+::: {#fig-ch6-decision-event-rate layout="[[31,31,31]]"}
+![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_weak.svg){#fig-ch6-decision-rate-weak}
+
+![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_stiff.svg){#fig-ch6-decision-rate-stiff}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_event_rate_dssus.svg){#fig-ch6-decision-rate-us}
+
+Frequency of sustained overload events across the {{< acr PV first_use=false >}}- and {{< acr EV first_use=false >}}-penetration grid. An event is defined as at least two hours above the network’s pre-{{< acr DER first_use=false >}} thermal limit.
+:::
+
+@fig-ch6-decision-event-rate shows the prevalence of sustained overload events across the penetration scenarios. On both {{< acr DSS-UK first_use=false >}} feeders, overloads are rare in the absence of {{< acr DER first_use=false >}} but become common as {{< acr EV first_use=false >}} penetration increases, occurring on almost every test day from 40% {{< acr EV first_use=false >}} onwards. {{< acr PV first_use=false >}} penetration has a secondary effect, primarily increasing event rates when {{< acr EV first_use=false >}} penetration is low. In contrast, overload events on {{< acr DSS-US first_use=false >}} are driven primarily by {{< acr PV first_use=false >}} penetration, reflecting the different loading characteristics of the network. Customer-voltage violations occur only on the weak {{< acr DSS-UK first_use=false >}} feeder and remain comparatively rare throughout the penetration grid.
+
+These varying event rates provide a useful test bed for evaluating operational decisions under both rare and frequent events. The resulting contrast allows the effects of probabilistic representation and dependence modelling to be examined separately. @tbl-ch6-decision first considers single-step events, which depend primarily on the marginal event probabilities of each forecasting head.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+|  |  | Single step |  |  |  | Sustained (day) |  |  |  |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Network | Model | $1.0\times$ | $1.25\times$ | $1.5\times$ | {{< acr V first_use=false >}} | $1.0\times$ | $1.25\times$ | $1.5\times$ | Union |
+| {{< acr DSS-UK first_use=false >}} weak | {{< acr FPQR first_use=false >}} | **0.594** | **0.370** | **0.064** | **0.091** | **-0.104** | **-0.274** | **-0.402** | **-0.088** |
+|  | {{< acr QR first_use=false >}} | **0.600** | **0.366** | **0.084** | **0.104** | **-0.089** | **-0.429$^{\downarrow}$** | **-0.536** | **-0.090** |
+|  | Laplace | **0.618** | **0.364** | **0.111** | **0.121** | **-0.016** | **-0.097** | **-0.099** | **-0.016** |
+|  | {{< acr BNN first_use=false >}} | **0.597** | **0.346** | **0.094** | **0.095** | **-0.460** | -0.507$^{\downarrow}$ | **-0.152** | **-0.411** |
+| {{< acr DSS-UK first_use=false >}} stiff | {{< acr FPQR first_use=false >}} | 0.559 | **0.320** | **-0.010** | – | **-0.123** | -0.140 | **-0.319** | – |
+|  | {{< acr QR first_use=false >}} | 0.576 | **0.340** | **0.069$^{\uparrow}$** | – | **-0.052** | -0.145 | **-0.336** | – |
+|  | Laplace | **0.605$^{\uparrow}$** | **0.358$^{\uparrow}$** | **0.069** | – | **0.014** | **0.024$^{\uparrow}$** | **-0.065** | – |
+|  | {{< acr BNN first_use=false >}} | 0.535 | **0.325** | **-0.032** | – | -0.581$^{\downarrow}$ | -0.441$^{\downarrow}$ | **-0.247** | – |
+| {{< acr DSS-US first_use=false >}} | {{< acr FPQR first_use=false >}} | **0.306** | **0.362** | **0.521** | – | **0.187** | **0.166** | **0.269** | – |
+|  | {{< acr QR first_use=false >}} | **0.308** | **0.354$^{\downarrow}$** | **0.510** | – | **0.144** | **0.154** | **0.192** | – |
+|  | Laplace | **0.310** | 0.334$^{\downarrow}$ | 0.467$^{\downarrow}$ | – | **0.106** | **0.103** | **0.111** | – |
+|  | {{< acr BNN first_use=false >}} | 0.202$^{\downarrow}$ | 0.267$^{\downarrow}$ | 0.363$^{\downarrow}$ | – | -0.407$^{\downarrow}$ | -0.648$^{\downarrow}$ | -0.862$^{\downarrow}$ | – |
+
+: {{< acr BSS first_use=false >}} of operational event probabilities across networks and overload levels. Bold marks membership of the 95% {{< acr MCS first_use=false >}}; $^{\uparrow}$/$^{\downarrow}$ indicate heads significantly better or worse than {{< acr FPQR first_use=false >}}. {#tbl-ch6-decision tbl-colwidths="[7, 7, 11, 10, 10, 9, 15, 11, 10, 10]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+All methods achieve positive skill for overload forecasting, with relatively small differences between heads. Laplace forecasting performs most consistently, particularly on the stiff {{< acr DSS-UK first_use=false >}} feeder where it is the sole member of the {{< acr MCS first_use=false >}}, while {{< acr FPQR first_use=false >}} achieves the strongest performance on {{< acr DSS-US first_use=false >}}, significantly outperforming both {{< acr QR first_use=false >}} and Laplace forecasting at the 1.25$\times$ threshold. In contrast, the {{< acr BNN first_use=false >}} is consistently weaker than the other approaches. Customer-voltage violations are more difficult to predict, with {{< acr BSS first_use=false >}} values between 0.09 and 0.12 and no statistically significant separation between methods.
+
+These results mirror the single-target event-probability analysis of @sec-subsec-ch6-single-target, indicating that operational performance at a single forecast step is governed primarily by the quality of marginal event probabilities rather than by the representation of dependence.
+
+In contrast, sustained overloads depend on how forecasts evolve across consecutive lead times and therefore provide a direct test of scenario construction. @tbl-ch6-decision-forms compares alternative scenario forms, while @fig-ch6-decision-probability illustrates their effect on event probabilities. Independent draws systematically under-estimate overload duration because they ignore temporal dependence, yielding mean probabilities of 0.37-0.45 against an observed rate of 0.53. By restoring temporal persistence, Schaake coupling increases event probabilities to 0.49-0.51 and significantly reduces the {{< acr BS first_use=false >}} for every forecasting head at the 1.0$\times$ and 1.25$\times$ thresholds.
+
+| Model | Form | $1.0\times$ | $1.25\times$ | $1.5\times$ | Union |
+|:--|:--|:-:|:-:|:-:|:-:|
+| {{< acr FPQR first_use=false >}} | Independent | 0.174 | **0.157** | **0.165** | **0.144** |
+|  | Schaake | **0.161$^{\uparrow}$** | **0.149$^{\uparrow}$** | **0.167** | **0.154** |
+| {{< acr QR first_use=false >}} | Independent | 0.178 | 0.180 | **0.174** | **0.137** |
+|  | Schaake | **0.159$^{\uparrow}$** | **0.156$^{\uparrow}$** | **0.170** | **0.149** |
+| Laplace | Independent | 0.174 | 0.166 | 0.179 | **0.149** |
+|  | Schaake | **0.160$^{\uparrow}$** | **0.151$^{\uparrow}$** | **0.160$^{\uparrow}$** | **0.147** |
+| {{< acr BNN first_use=false >}} | Independent | 0.218 | 0.206 | 0.209 | **0.185** |
+|  | Schaake | **0.188$^{\uparrow}$** | **0.172$^{\uparrow}$** | **0.196** | **0.158$^{\uparrow}$** |
+|  | Native | 0.211$^{\uparrow}$ | 0.201$^{\uparrow}$ | 0.207 | **0.178$^{\uparrow}$** |
+|  | Native, day noise | **0.194$^{\uparrow}$** | 0.181$^{\uparrow}$ | **0.194$^{\uparrow}$** | **0.165$^{\uparrow}$** |
+
+: {{< acr BS first_use=false >}} of sustained-overload and union-event probabilities by scenario form. Lower values indicate better operational forecasts. Bold denotes membership of the 95% {{< acr MCS first_use=false >}}; $^{\uparrow}$/$^{\downarrow}$ indicate significant differences from independent draws. {#tbl-ch6-decision-forms tbl-colwidths="[11, 27, 16, 16, 16, 16]"}
+
+The improvements obtained through Schaake coupling suggest that temporal dependence has a greater influence on sustained-event forecasting than the choice of probabilistic head. The {{< acr BNN first_use=false >}} provides a useful test of this hypothesis because it generates native scenarios rather than requiring a copula.
+
+![Mean forecast probability of the 1.0$\times$ sustained-overload event by forecasting head and scenario form. The dashed line indicates the observed event rate.](../figures/chapter-6/fig_ch6_decision_probability_overload_1x_day.svg){#fig-ch6-decision-probability width="48%"}
+
+Consistent with the findings of @sec-subsec-ch6-copula, the dependence induced by weight sampling is therefore weaker than that recovered from recent observations through the empirical copula.
+
+The benefit of dependence modelling is not uniform across networks. As shown in @fig-ch6-decision-copula, the largest improvements occur when overloads are frequent but not certain, particularly under high-{{< acr PV first_use=false >}} scenarios on {{< acr DSS-US first_use=false >}}. Conversely, the copula can degrade performance for rare events, where recent observations contain few examples from which realistic trajectories can be reconstructed.
+
+::: {#fig-ch6-decision-copula layout="[[31,31,31]]"}
+![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_copula_dssuk_weak.svg){#fig-ch6-decision-copula-weak}
+
+![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_copula_dssuk_stiff.svg){#fig-ch6-decision-copula-stiff}
+
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_copula_dssus.svg){#fig-ch6-decision-copula-us}
+
+Median change in {{< acr BS first_use=false >}} when independent draws are replaced by Schaake-coupled draws across penetration scenarios. Negative values indicate improved event forecasts from dependence modelling.
+:::
+
+These results show that dependence modelling is most beneficial when overloads are uncertain, precisely the operating regime in which probability forecasts can provide information beyond historical event frequencies. This is consistent with the dependence analysis of @sec-subsec-ch6-copula, which identified residual coupling between targets and lead times as the principal source of joint forecast error.
+
+Even with the copula, sustained overloads on {{< acr DSS-UK first_use=false >}} are forecast only marginally better than climatology. Once {{< acr EV first_use=false >}} penetration exceeds 20%, the event occurs on most days, leaving little information for conditional forecasts to add beyond the recent event rate. In contrast, {{< acr DSS-US first_use=false >}} exhibits greater weather-driven variability, allowing {{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, and Laplace forecasting to achieve positive skill. These results indicate that temporal dependence becomes critical when forecasting sustained events and that the construction of coherent scenarios can have a larger impact on operational performance than the choice of probabilistic forecasting head itself.
+
+The preceding results establish forecast quality in terms of probability accuracy. The practical significance of these probabilities, however, depends on whether they improve operational decisions. This is evaluated through the {{< acr REV first_use=false >}}. @fig-ch6-decision-value evaluates the same event probabilities through the {{< acr REV first_use=false >}} of the warnings they trigger. For the single-step overload event, all forecasting heads provide substantial operational value across a wide range of cost-loss ratios. The highest value is achieved by Laplace forecasting on {{< acr DSS-UK first_use=false >}} and by {{< acr FPQR first_use=false >}} on {{< acr DSS-US first_use=false >}}, consistent with their strong performance on marginal event probabilities.
+
+::: {#fig-ch6-decision-value layout="[[48,48]]"}
+![Single-step 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_step.svg){#fig-ch6-decision-value-step}
+
+![Sustained 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_day.svg){#fig-ch6-decision-value-day}
+
+{{< acr REV first_use=false >}} of each head’s warnings in its primary form against the cost-loss ratio, averaged over the scored scenario-folds of all networks. Positive values mean that acting on the forecast saves cost relative to the better of always and never acting.
+:::
+
+For sustained overloads, the value of the warnings is considerably lower. On {{< acr DSS-UK first_use=false >}}, the {{< acr REV first_use=false >}} of the quantile and Laplace heads remains close to zero, indicating little benefit over acting on the historical event rate alone. On {{< acr DSS-US first_use=false >}}, positive {{< acr BSS first_use=false >}} values do not necessarily translate into positive operational value, particularly at low cost-loss ratios where even modest probabilities generate frequent false alarms. The {{< acr BNN first_use=false >}} provides negative value for sustained-event warnings on every network.
+
+These results support the second component of **RQ4**. For single-step decisions, operational performance is largely determined by the quality of marginal event probabilities, for which Laplace forecasting and {{< acr FPQR first_use=false >}} perform most consistently. For sustained events, however, the dominant factor is the representation of temporal dependence. The empirical copula consistently improves operational forecasts, whereas differences between forecasting heads are comparatively small. Consequently, the operational value of multi-target probabilistic forecasting depends at least as much on the construction of coherent joint scenarios as on the method used to estimate marginal uncertainty, making dependence modelling a central requirement for decision-oriented forecasting.
+
+## Conclusion {#sec-sec-multi-target-conclusion}
+
+This chapter investigated how probabilistic forecasts of active power, reactive power, and voltage can support multi-target network operation. By attaching four probabilistic heads, {{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, Laplace, and {{< acr BNN first_use=false >}}, to a common {{< acr MLPF first_use=false >}} backbone, the experiments isolated the contribution of the probabilistic representation from that of the forecasting architecture.
+
+The results provide qualified support for **RQ4**. Under a common forecasting backbone, the probabilistic heads differ less in point and distributional accuracy than in the information their outputs provide. The closed-form Laplace distribution produces the most consistent single-target event probabilities and operationally valuable single-step warnings, despite not always delivering the best interval calibration. {{< acr FPQR first_use=false >}} remains competitive throughout and performs particularly well when the predictive distribution changes shape with operating conditions, while the {{< acr BNN first_use=false >}} provides neither superior marginals nor useful native dependence. As the heads attain similar point accuracy while differing in calibration and in the information their outputs provide, the multi-target setting likewise shows no trade-off between point accuracy and uncertainty quantification.
+
+A second finding is that dependence modelling is essential for any quantity that combines targets or lead times. Quantile and parametric outputs provide marginal predictive distributions, but these alone are insufficient for sustained overloads and other multi-step operational events. An empirical copula of recent observations consistently improves dependence-sensitive metrics and corrects the systematic under-forecasting of sustained events without requiring additional model training. The results therefore demonstrate that, for multi-target forecasting, the construction of joint scenarios is at least as important as the choice of probabilistic forecasting head.
+
+The experiments further show that the operational value of probabilistic forecasts depends on the nature of the decision. All forecast types yield useful single-step overload warnings, where marginal event probabilities dominate performance. For sustained events, however, scenario construction and temporal dependence become the primary determinants of forecast quality. Where penetration levels make overloads almost certain, the recent event rate alone provides most of the available information and limits the value of more sophisticated probabilistic forecasts.
+
+These conclusions are subject to several limitations. All heads use fixed hyperparameters, so per-record tuning could alter the ranking on individual datasets. Three of the four records are simulated, and the {{< acr DSS-US first_use=false >}} analysis is based on a single transformer selected for a monotonic response to penetration. The thermal limits are derived from the corresponding zero-{{< acr DER first_use=false >}} scenarios, and the decision analysis pools scenario-folds across penetration levels. Finally, voltage-compliance events are available on only one feeder, limiting the scope of comparison for voltage-related decisions.
