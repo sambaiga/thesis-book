@@ -25,6 +25,7 @@ book:
     - chapters/03-methodology.qmd
     - chapters/04-lightweight.qmd
     - chapters/05-fpqr.qmd
+    - chapters/06-conformal.qmd
     - chapters/08-conclusion.qmd
     - references.qmd
 

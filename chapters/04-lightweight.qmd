@@ -73,6 +73,10 @@ $$
 $$ {#eq-combined-mse-mae}
 
 ::: {#alg-sgd}
+```{=latex}
+\raggedright
+```
+
 | **Input:** Given deep neural network $\textcolor[HTML]{107591}{f_{\textcolor[HTML]{7035B7}{\theta}}}$, learning rate $\textcolor[HTML]{8D5DC5}{\alpha}$ and dataset $\textcolor[HTML]{A6662D}{\mathcal{D}}$
 | Initialize $\textcolor[HTML]{7035B7}{\theta}$ randomly
 | Create random batches $N_b$ of size $B$ from $\textcolor[HTML]{A6662D}{\mathcal{D}}$

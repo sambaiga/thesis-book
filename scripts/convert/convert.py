@@ -195,6 +195,8 @@ def replace_macros(text: str, tok: Tokens) -> str:
     text = units(math_macros(text))
     text = re.sub(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$", lambda m: tok.add(math_ac(m.group(0))), text)
     text = unwrap_groups(text)
+    # A review note macro left in the thesis: the printed text reads "CLD: [citation]"; kept as printed.
+    text = re.sub(r"\\cld\{(" + BRACES + r")\}", lambda m: tok.add("<span></span>") + "CLD: " + m.group(1), text)
     text = re.sub(r"\\texorpdfstring\{" + BRACES + r"\}\{([^{}]*)\}", r"\2", text)
     text = re.sub(r"\\acs\{([^{}]+)\}", lambda m: tok.add('{{< acr %s first_use=false >}}' % m.group(1)), text)
     text = re.sub(
@@ -287,7 +289,7 @@ def figure(body: str, tok: Tokens) -> str:
 
 # ---- tables ------------------------------------------------------------------------------------------------------
 def cell_md(cell: str, tok: Tokens) -> str:
-    cell = cell.strip()
+    cell = cell.strip().replace("$<$", "\\textless{}").replace("$>$", "\\textgreater{}")  # a lone < inside $ confuses the pipe table
     cell = re.sub(r"\s*(\$\\pm\$)\s*", "\u00a0\\1\u00a0", cell)  # keep mean ± deviation on one line
     cell = re.sub(r"\\multirow\{\d+\}\{\*\}\{" + BRACES + r"\}", r"\1", cell)
     cell = re.sub(r"\\multicolumn\{\d+\}\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
@@ -352,7 +354,7 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
         # The thesis scales this table to the text width: print it in a smaller type so that mean ± deviation cells do not break.
         block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n{\\footnotesize\n```\n:::\n\n' + block
                  + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n}\n```\n:::')
-    if "landscape" in body_env:
+    if "landscape" in body_env or width >= 10:
         block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n\\begin{landscape}\n```\n:::\n\n' + block
                  + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\end{landscape}\n```\n:::')
     return block
@@ -379,8 +381,13 @@ def algorithm_lines(text: str, depth: int, tok: Tokens) -> list[str]:
         if not rest.strip():
             break
         m = re.match(r"\s*\\(While|For)\s*", rest)
-        k = re.match(r"\s*\\KwInput\s*", rest)
-        if m:
+        k = re.match(r"\s*\\(?:KwInput|Require)\s*", rest)
+        cm = re.match(r"\s*\\tcp\{", rest)
+        if cm:
+            arg, j = group_at(text, i + cm.end() - 1)
+            out.append(f"{pad}*\u25b7 {tex_to_md(arg, tok)}*")
+            i = j
+        elif m:
             word = m.group(1).lower()
             cond, j = group_at(text, i + m.end() - 1)
             body, j = group_at(text, j)
@@ -390,12 +397,17 @@ def algorithm_lines(text: str, depth: int, tok: Tokens) -> list[str]:
             i = j
         elif k:
             arg, j = group_at(text, i + k.end() - 1)
-            out.append(f"{pad}**Input:** {tex_to_md(arg, tok)}")
+            label_text = "Require:" if "Require" in rest[: k.end()] else "Input:"
+            one_line = re.sub(r"\s+", " ", arg)
+            out.append(f"{pad}**{label_text}** {tex_to_md(one_line, tok)}")
             i = j
         else:
-            stops = [x for x in (text.find("\\;", i), *[mm.start() + i for mm in [re.search(r"\\(?:While|For|KwInput)\b", rest)] if mm]) if x >= 0]
+            stops = [x for x in (text.find("\\;", i), *[mm.start() + i for mm in [re.search(r"\\(?:While|For|KwInput|Require)\b|\\tcp\{", rest)] if mm]) if x >= 0]
             end = min(stops) if stops else len(text)
-            statement = text[i:end].strip()
+            trailing = re.search(r"\\tcp\*\[r\]\{", text[i:end])
+            if trailing:  # a trailing comment ends the statement as well
+                end = group_at(text, i + trailing.end() - 1)[1]
+            statement = re.sub(r"\\tcp\*\[r\]\{(" + BRACES + r")\}", lambda mm: " \u25b7 " + mm.group(1), text[i:end].strip())
             if statement:
                 out.append(f"{pad}{tex_to_md(statement, tok)}")
             i = end + 2 if text.startswith("\\;", end) else end
@@ -407,10 +419,12 @@ def algorithm(body: str, tok: Tokens) -> str:
     cap = re.search(r"\\caption\{" + BRACES + r"\}", body)
     label = re.search(r"\\label\{([^{}]+)\}", body)
     inner = re.sub(r"\\caption\{" + BRACES + r"\}|\\label\{[^{}]+\}|\\DontPrintSemicolon", "", body)
-    inner = re.sub(r"\$\s*\\;\s*\$", "", inner)
-    lines = ["| " + line for line in algorithm_lines(inner, 0, tok)]
+    inner = re.sub(r"\$[ \t]*\\;[ \t]*\$", "", inner)
+    inner = re.sub(r"\\SetKwInOut\{[^{}]*\}\{[^{}]*\}", "", inner)
+    lines = ["| " + line for line in algorithm_lines(inner, 0, tok) if line.strip("\u00a0 ")]
     name = ident(label.group(1)).replace("sec-", "alg-", 1) if label else "alg-x"
-    return "::: {#%s}\n%s\n\n%s\n:::" % (name, "\n".join(lines), tex_to_md(cap.group(1), tok))
+    left = '```{=latex}\n\\raggedright\n```\n\n'
+    return "::: {#%s}\n%s%s\n\n%s\n:::" % (name, left, "\n".join(lines), tex_to_md(cap.group(1), tok))
 
 
 # ---- equations ---------------------------------------------------------------------------------------------------

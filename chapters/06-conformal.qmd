@@ -1,0 +1,667 @@
+# Probabilistic Net-Load Forecasting with Distribution-Free Coverage Guarantees {#sec-chap-conformal}
+
+Prediction intervals play a central role in probabilistic net-load forecasting by quantifying uncertainty and specifying the range within which future observations are expected to fall with a given confidence level. However, their practical usefulness depends on reliable calibration. In real-world distribution networks, non-stationarity, evolving operating conditions, and model misspecification can cause empirical coverage to deviate substantially from its nominal value, resulting in intervals that are either overconfident or excessively conservative. This challenge applies to model-based probabilistic forecasting approaches, including the {{< acr FPQR first_use=false >}} framework introduced in @sec-chap-chapter-5. Although {{< acr FPQR first_use=false >}} produces accurate probabilistic forecasts, its coverage performance remains dependent on the quality of the learned quantile function and therefore lacks finite-sample guarantees under model misspecification or distributional shift.
+
+To address this limitation, this chapter investigates a distribution-free probabilistic forecasting framework based on conformal prediction ({{< acr CP first_use=false >}}) [@xu2023sequential; @seedat2023improving; @sun2022copula]. The proposed framework combines horizon-wise conformal calibration with a lightweight forecasting architecture, enabling prediction intervals to adapt to horizon-dependent uncertainty while retaining finite-sample coverage guarantees. To support this objective, the chapter introduces {{< acr MLPGAM first_use=false >}}, a group-additive extension of the {{< acr MLPF first_use=false >}} architecture developed in @sec-chap-four, which models historical observations and known-future covariates through separate nonlinear components. In addition, a two-stage training strategy is proposed to decouple point forecasting from uncertainty estimation, allowing a dedicated scale network to model predictive uncertainty without altering the underlying point forecast.
+
+Together with @sec-chap-chapter-5, this chapter addresses **RQ3**:
+
+::: highlights
+**RQ3**. How can lightweight {{< acr DNN first_use=false >}} models be developed to produce well-calibrated probabilistic forecasts without compromising forecasting accuracy?
+:::
+
+Addressing this question contributes to more reliable probabilistic net-load forecasting by providing prediction intervals with statistically valid coverage guarantees. Such guarantees are particularly valuable for {{< acr DSO plural=true first_use=false >}}, whose planning and operational decisions increasingly depend on trustworthy uncertainty estimates under growing penetration of distributed energy resources.
+
+This chapter presents several key contributions. First, it introduces a horizon-wise adaptive conformal calibration procedure that adjusts interval width according to both horizon-dependent and input-dependent uncertainty, while preserving finite-sample coverage guarantees. Second, the chapter develops {{< acr MLPGAM first_use=false >}}, a group-additive extension of {{< acr MLPF first_use=false >}} that models historical observations and known-future covariates through separate components and uses a differentiable feature gate to improve robustness to uninformative inputs. Third, we propose a two-stage training strategy that decouples point forecasting from uncertainty estimation, ensuring the calibration process does not affect the accuracy. Collectively, these advancements contribute to improved predictive performance and reliability in the context of the studied methodology
+
+The research presented in this chapter has contributed to the following publication:
+
+::: publist
+1.  **A. Faustine** and L. Pereira, “Conformal Multilayer Perceptron-Based Probabilistic Net-Load Forecasting for Low-Voltage Distribution Systems with PV Generation,” submitted to the International Conference on Smart Grid Energy Systems and Control.
+:::
+
+The remainder of the chapter is organised as follows. @sec-sec-chap7-conformal reviews the foundations of conformal prediction and discusses the limitations of conventional calibration approaches. @sec-sec-chap7-adaptive-cp introduces the proposed adaptive conformal calibration framework, while @sec-sec-chap7-mlpgam presents the {{< acr MLPGAM first_use=false >}} architecture and its training strategy. The experimental methodology is described in @sec-sec-chap7-methodology, followed by the results and discussion in @sec-sec-chap7-results. Finally, @sec-sec-chap7-conclusion summarises the main findings and their implications for probabilistic net-load forecasting.
+
+## Conformal Prediction {#sec-sec-chap7-conformal}
+
+{{< acr CP first_use=false >}} constructs prediction intervals with finite-sample coverage guarantees, requiring no specific distributional or model structure [@jensen2022ensemble; @fontana2023conformal]. A widely used variant, split conformal prediction ({{< acr SCP first_use=false >}}), trains a predictive model on a training set and estimates uncertainty using a separate calibration dataset.
+
+$$
+\textcolor[HTML]{A6662D}{\mathcal{D}_{\mathrm{cal}}} = \{(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}, \textcolor[HTML]{A6662D}{y}_{i})\}_{i=1}^{N_{\mathrm{cal}}}.
+$$ {#eq-ch7-1}
+
+Given a point predictor $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}(\cdot)$, {{< acr SCP first_use=false >}} uses a non-conformity score to measure the discrepancy between predictions and observations:
+
+$$
+\textcolor[HTML]{107591}{\gamma}_{i} = \bigl| \textcolor[HTML]{A6662D}{y}_{i} - \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) \bigr|.
+$$ {#eq-cqr-score}
+
+A prediction interval is constructed using an empirical quantile $\textcolor[HTML]{7035B7}{\varepsilon}$ of the calibration scores,
+
+$$
+\textcolor[HTML]{7035B7}{\varepsilon} = \textcolor[HTML]{107591}{\mathcal{Q}}_{p} \!\left( \{\textcolor[HTML]{107591}{\gamma}_{1}, \ldots, \textcolor[HTML]{107591}{\gamma}_{N_{\mathrm{cal}}}\} \right), \quad p = \left\lceil (N_{\mathrm{cal}} + 1)(1-\textcolor[HTML]{8D5DC5}{\alpha}) \right\rceil ,
+$$ {#eq-p-score}
+
+yielding the fixed-width prediction interval
+
+$$
+\textcolor[HTML]{107591}{\mathcal{C}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) = \left[ \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) \pm \textcolor[HTML]{7035B7}{\varepsilon} \right].
+$$ {#eq-scp-pi}
+
+Under the assumption of exchangeability,{{< acr SCP first_use=false >}} provides marginal coverage [@NIPS2019_8613; @fontana2023conformal], ensuring that
+
+$$
+1-\textcolor[HTML]{8D5DC5}{\alpha} \;\leq\; \mathbb{P} \left( \textcolor[HTML]{A6662D}{y}_{i} \in \textcolor[HTML]{107591}{\mathcal{C}}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) \right) \;\leq\; 1-\textcolor[HTML]{8D5DC5}{\alpha} + \frac{1}{N_{\mathrm{cal}}+1}.
+$$ {#eq-ch7-5}
+
+However, this guarantee is global and does not account for input- or horizon-dependent variations in predictive uncertainty [@fontana2023conformal; @stankeviciute2021conformal]. This limitation motivates the locally adaptive conformal framework proposed in this work.
+
+## Adaptive Conformal Prediction {#sec-sec-chap7-adaptive-cp}
+
+To address the limitations of fixed-width prediction intervals, this section introduces an adaptive conformal prediction framework that combines {{< acr CP first_use=false >}} with a learned scale parameter, $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. The adaptive scale estimate enables interval widths to vary according to the predicted uncertainty of each forecast, producing locally adaptive prediction intervals while retaining the distribution-free coverage guarantees of conformal prediction [@NIPS2019_8613; @kath2021conformal]. The procedure is referred to as {{< acr CRC >}}, and its combination with the {{< acr MLPGAM first_use=false >}} backbone of @sec-sec-chap7-mlpgam as {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}}; @fig-crc-framework summarises it.
+
+The non-conformity score is therefore normalised by the learned scale to account for heteroscedasticity:
+
+$$
+\textcolor[HTML]{107591}{\gamma}_{i,h} = \frac{ \bigl| \textcolor[HTML]{A6662D}{y}_{i,h} - \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) \bigr| }{ \textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) }.
+$$ {#eq-crf-score}
+
+where $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$ and $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$ represent the predicted mean and adaptive scale, respectively. However, as noted in [@jonkers2024novel], symmetric intervals derived from the absolute residual score implicitly assume equal uncertainty in both tails. When forecast errors are skewed, the resulting intervals may allocate unequal probability mass below and above the prediction despite achieving the desired marginal coverage. The signed non-conformity score introduced by [@jonkers2024novel] is defined as
+
+$$
+\textcolor[HTML]{107591}{\gamma}_{i,h}^{sign} = \frac{ \bigl( \textcolor[HTML]{A6662D}{y}_{i,h} - \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) \bigr) }{ \textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}) }.
+$$ {#eq-cqr-sign-score}
+
+This score preserves the direction of the error and therefore permits asymmetric intervals. The absolute score of @eq-crf-score is adopted for the proposed framework.
+
+![Overview of the adaptive conformal calibration framework. The base forecasting model is trained on historical data to produce point predictions and adaptive scale estimates. A held-out calibration set is used to compute horizon-specific non-conformity scores and extract empirical quantiles. During inference, the calibrated quantiles rescale predicted uncertainty, constructing prediction intervals with guaranteed coverage for each forecast horizon.](../figures/chapter-7/CRC.svg){#fig-crc-framework width="85%"}
+
+Given a trained model $\textcolor[HTML]{107591}{f}_{\textcolor[HTML]{7035B7}{\theta}}$ with $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$ and $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$, and a held-out calibration dataset $\textcolor[HTML]{A6662D}{\mathcal{D}_{cal}}$, calibration is performed independently for each forecast horizon $h\in\{1,\dots,H\}$. Unlike methods that rely on a single global non-conformity distribution, horizon-wise calibration accounts for how forecast uncertainty varies across the forecast horizon. In day-ahead net-load forecasting, this approach captures changes due to the diurnal cycle and lead time, ensuring interval widths remain properly calibrated at each step. For each calibration sample $k$ the corresponding horizon-specific non-conformity scores $\textcolor[HTML]{107591}{\gamma}_{k} = [\textcolor[HTML]{107591}{\gamma}_{k, 1}, \dots, \textcolor[HTML]{107591}{\gamma}_{k, H}]$ are computed using either @eq-crf-score or @eq-cqr-sign-score.
+
+For a test instance $\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}$, horizon-specific calibration quantiles are estimated from the empirical distribution of calibration scores at each forecast horizon. Under the absolute non-conformity score, $\textcolor[HTML]{7035B7}{\varepsilon}_{h}$ corresponds to the empirical $(1-\textcolor[HTML]{8D5DC5}{\alpha})$ quantile as defined in @eq-p-score. For the signed score, $\textcolor[HTML]{7035B7}{\varepsilon}^{-}_{h}$ and $\textcolor[HTML]{7035B7}{\varepsilon}^{+}_{h}$ correspond to the empirical $\textcolor[HTML]{8D5DC5}{\alpha}/2$ and $1-\textcolor[HTML]{8D5DC5}{\alpha}/2$ quantiles, respectively, providing lower and upper bounds on the normalised prediction error. The calibrated prediction interval at horizon $h$ is then given by
+
+$$
+\textcolor[HTML]{107591}{\mathcal{C}}_{h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) = \begin{cases} \left[ \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) \pm \textcolor[HTML]{7035B7}{\varepsilon}_{h}\,\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) \right], & \text{absolute score}, \\[3mm] \left[ \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) + \textcolor[HTML]{7035B7}{\varepsilon}^{-}_{h}\,\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}),\; \textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) + \textcolor[HTML]{7035B7}{\varepsilon}^{+}_{h}\,\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{n+1}) \right], & \text{signed score}. \end{cases}
+$$ {#eq-ch7-interval}
+
+The two formulations are equivalent when the distribution of normalised errors is symmetric about zero.
+
+Estimating a separate quantile $\textcolor[HTML]{7035B7}{\varepsilon}_{h}$ for each forecast horizon lets the interval width adapt to how forecast uncertainty varies across lead times, as illustrated in @fig-ch7-score-distribution-horizon.
+
+![A single pooled non-conformity score distribution against the per-horizon distributions it is drawn from. The pooled quantile matches none of them, since the score itself shifts with lead time.](../figures/chapter-7/fig_ch7_score_distribution_horizon.svg){#fig-ch7-score-distribution-horizon width="55%"}
+
+This yields a marginal coverage guarantee for every horizon $h$: with probability at least $1-\textcolor[HTML]{8D5DC5}{\alpha}$, the true observation at lead time $h$ lies within $\textcolor[HTML]{107591}{\mathcal{C}}_{h}$. A single global quantile provides only an aggregate marginal guarantee across all $H$ forecast steps [@stankeviciute2021conformal]. Consequently, it can mask systematic over-coverage at low-uncertainty lead times and under-coverage at high-uncertainty lead times, which for net-load coincide with the night and the hours of high {{< acr PV first_use=false >}} generation, respectively.
+
+The adaptive conformal framework requires forecasts of both the conditional mean and an input-dependent uncertainty scale. The following section therefore introduces the forecasting backbone used to generate these quantities.
+
+## Base Model Architecture: MLPGAM {#sec-sec-chap7-mlpgam}
+
+The adaptive conformal framework described in @sec-sec-chap7-adaptive-cp requires a forecasting model capable of producing both point predictions, $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$, and adaptive scale estimates, $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. To this end, this chapter introduces {{< acr MLPGAM first_use=false >}}, a forecasting backbone that extends the {{< acr MLPF first_use=false >}} architecture presented in @sec-chap-four<span></span>CLD:  [@Faustine2024] through a group-additive design inspired by {{< acr GAM plural=true >}} [@Hastie1990; @Hastie1986].
+
+::: {#fig-mlpgam layout="[[35,45]]"}
+![MLPGAM](../figures/chapter-7/MLPGAMF.svg){#fig-mlpgam-arch}
+
+![Encoders](../figures/chapter-7/MLPEncoder.svg){#fig-mlp-encoder}
+
+Proposed {{< acr MLPGAM first_use=false >}} architecture and encoder design. (a) Dedicated encoders for historical observations and future covariates. (b) Encoder block with an embedding layer and stacked feed-forward layers, including normalisation and optional residual connections.
+:::
+
+Let $M=2$ denote the number of feature groups, where $\textcolor[HTML]{A6662D}{\mathbf{x}}^{(1)}$ contains the historical observations over the lookback window and $\textcolor[HTML]{A6662D}{\mathbf{x}}^{(2)}$ the known future covariates over the forecast horizon. Each group is processed independently by a dedicated {{< acr MLP first_use=false >}} encoder $\textcolor[HTML]{107591}{g}_{\textcolor[HTML]{7035B7}{\theta}}^{(m)}$, which maps the input features into a shared latent space. This separation preserves the additive structure of {{< acr GAM plural=true first_use=false >}} while allowing each feature group to learn complex non-linear representations.
+
+### Architecture {#sec-sub-chap7-mlpgam-architecture}
+
+@fig-mlp-encoder illustrates the internal structure of each encoder. At the input stage, {{< acr MLPGAM first_use=false >}} supports either a linear embedding or a one-dimensional convolutional embedding. The convolutional value embedding captures local temporal dependencies between neighbouring observations with minimal computational overhead, whereas the linear embedding projects each time step independently and does not explicitly encode temporal relationships [@wu2023timesnet]. The choice of value embedding, including the absence of an embedding layer, is determined through hyperparameter optimisation.
+
+Each encoder consists of a stack of {{< acr FFN first_use=false >}} blocks. To improve robustness to varying sequence statistics and the small effective batch sizes typical in multi-horizon forecasting, we apply Layer Normalisation [@ba2016layer] within each block, replacing the Batch Normalisation used in @sec-chap-four. The design includes optional residual connections between successive {{< acr FFN first_use=false >}} blocks to facilitate gradient propagation and support deeper encoder configurations. Unlike the original {{< acr MLPF first_use=false >}}, we treat positional embeddings as tunable hyperparameters, so we evaluate their impact on forecasting performance during model selection.
+
+### Feature Gating {#sec-sub-chap7-mlpgam-gating}
+
+Although the additive structure provides interpretability at the group level, individual features within a group may contribute unequally to the forecasting task. To capture this heterogeneity, {{< acr MLPGAM first_use=false >}} incorporates a differentiable feature-gating mechanism that learns a soft importance mask for each feature group. For group $m$, the gating values are defined as
+
+$$
+\textcolor[HTML]{A6662D}{\eta}^{(m)} = \textcolor[HTML]{107591}{\phi} \!\left( \textcolor[HTML]{8D5DC5}{\tau} \textcolor[HTML]{7035B7}{\pi}^{(m)} \right), \qquad \textcolor[HTML]{A6662D}{\eta}^{(m)}\in(0,1),
+$$ {#eq-mlpgam-gating}
+
+where $\textcolor[HTML]{7035B7}{\pi}^{(m)}$ denotes the learnable pre-gate parameters, $\textcolor[HTML]{8D5DC5}{\tau}>0$ controls the gating sharpness, and $\textcolor[HTML]{107591}{\phi}(\cdot)$ is the sigmoid activation function. The parameters are initialised from $\mathcal{U}(-0.1,0.1)/\textcolor[HTML]{8D5DC5}{\tau}$, yielding gate values close to $0.5$ and thereby establishing a feature-agnostic prior at the start of training.
+
+The resulting mask is applied element-wise to the inputs prior to encoding,
+
+$$
+\textcolor[HTML]{A6662D}{\mathbf{z}}^{(m)} = \textcolor[HTML]{107591}{g}_{\textcolor[HTML]{7035B7}{\theta}}^{(m)} \!\left( \textcolor[HTML]{A6662D}{\mathbf{x}}^{(m)} \odot \textcolor[HTML]{A6662D}{\eta}^{(m)} + \textcolor[HTML]{7035B7}{\mathbf{b}}^{(m)} \right),
+$$ {#eq-mlpgam-latent}
+
+where $\textcolor[HTML]{A6662D}{\mathbf{z}}^{(m)}\in\mathbb{R}^{d_{\text{model}}}$ denotes the latent representation of group $m$ and $\textcolor[HTML]{7035B7}{\mathbf{b}}^{(m)}$ is a learnable baseline term. This baseline ensures that a group can retain a stationary contribution even when the gating mechanism strongly attenuates its inputs. The latent representations are then projected and aggregated additively to produce the multi-horizon forecast,
+
+$$
+\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}} = \textcolor[HTML]{107591}{\psi} \!\left( \textcolor[HTML]{7035B7}{\mathbf{b}} + \sum_{m=1}^{M} \textcolor[HTML]{7035B7}{\mathbf{W}}_{m}^{\top} \textcolor[HTML]{A6662D}{\mathbf{z}}^{(m)} \right),
+$$ {#eq-mlpgam-forecast}
+
+where $\textcolor[HTML]{7035B7}{\mathbf{W}}_{m}\in\mathbb{R}^{d_{\text{model}}\times(H\cdot K)}$ denotes the projection matrix associated with group $m$, $\textcolor[HTML]{7035B7}{\mathbf{b}}\in\mathbb{R}^{H\cdot K}$ is a learnable bias vector, and $\textcolor[HTML]{107591}{\psi}$ is the output activation function. The additive aggregation preserves a transparent decomposition of the forecast across the historical and future covariate streams while retaining the expressive capacity of deep neural networks.
+
+### Training {#sec-sub-chap7-mlpgam-training}
+
+Training is performed in two stages. The first stage learns the point forecasting model $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$, while the second stage estimates the adaptive scale function $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$ required for conformal calibration. Decoupling these objectives lets the forecasting and uncertainty-estimation tasks learn with separate losses and parameters, so the scale estimate does not alter the point forecast.
+
+The first stage optimises the forecasting model by minimising the composite objective $\textcolor[HTML]{107591}{\mathcal{L}_{12}}$ defined in @eq-combined-mse-mae, which combines {{< acr MSE first_use=false >}} and {{< acr MAE first_use=false >}}. To encourage parsimonious feature utilisation, an $\ell_1$ regularisation term is applied to the group-specific projection matrices:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\text{lasso}}} = \textcolor[HTML]{8D5DC5}{\beta} \sum_{m=1}^{M} \frac{ \left\lVert \textcolor[HTML]{7035B7}{\mathbf{W}}_{m} \right\rVert_{1} }{ d_{m} },
+$$ {#eq-lasso}
+
+where $d_{m}$ denotes the number of elements in $\textcolor[HTML]{7035B7}{\mathbf{W}}_{m}$. Normalising by $d_{m}$ keeps the regularisation strength comparable across groups of different sizes. This penalty promotes sparse projections and reduces the influence of weakly informative feature groups, thereby improving generalisation.
+
+A second regularisation term, weighted by $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}\geq 0$, is applied to the gating variables introduced in @eq-mlpgam-gating:
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\mathrm{gate}}} = \textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}} \sum_{m=1}^{M} \sum_{i} \mathcal{H}_{\textcolor[HTML]{8D5DC5}{\delta}} \bigl( \textcolor[HTML]{A6662D}{\eta}_{i}^{(m)} \bigr),
+$$ {#eq-loss-gate}
+
+where $\mathcal{H}_{\textcolor[HTML]{8D5DC5}{\delta}}$ is the Smooth-$L_1$ (Huber) function with threshold $\textcolor[HTML]{8D5DC5}{\delta}>0$,
+
+$$
+\mathcal{H}_{\textcolor[HTML]{8D5DC5}{\delta}}(u) = \begin{cases} \dfrac{u^{2}}{2\textcolor[HTML]{8D5DC5}{\delta}}, & |u| \leq \textcolor[HTML]{8D5DC5}{\delta}, \\[2mm] |u|-\dfrac{\textcolor[HTML]{8D5DC5}{\delta}}{2}, & |u| > \textcolor[HTML]{8D5DC5}{\delta}. \end{cases}
+$$ {#eq-huber-gate}
+
+The weight $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}$ increases gradually from zero during the initial warm-up period, so the gate is shaped only by the forecasting loss at first. The Smooth-$L_1$ penalty encourages non-informative gates to shrink towards zero while avoiding excessive penalisation of informative features. The gating mechanism is designed as a differentiable feature-selection layer [@Balin2019; @lim2021temporal]. Nevertheless, the empirical results presented in @sec-sub-chap7-results-gating suggest that its primary effect is regularisation rather than selection, improving robustness to irrelevant inputs through near-uniform shrinkage. Accordingly, the learned gate values are more appropriately interpreted as measures of relative feature relevance than as indicators of feature inclusion or exclusion.
+
+The overall objective for the first training stage is therefore
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\text{stage1}}} = \textcolor[HTML]{107591}{\mathcal{L}_{12}} + \textcolor[HTML]{107591}{\mathcal{L}_{\text{lasso}}} + \textcolor[HTML]{107591}{\mathcal{L}_{\mathrm{gate}}}.
+$$ {#eq-stage1-loss}
+
+The second stage learns the adaptive scale function $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. During this stage, the parameters of $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$ remain fixed, either by freezing them after Stage 1 under the sequential schedule or by stopping their gradients during each Stage 2 update under the per-batch alternating schedule. This separation prevents the uncertainty model from compensating for forecasting errors through adjustments to the predictive mean, ensuring that $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$ captures residual variability and local predictive uncertainty.
+
+For the hybrid square-root loss, the residual target is transformed as
+
+$$
+\textcolor[HTML]{A6662D}{\tilde{r}}_{i,h} = \sqrt{\textcolor[HTML]{A6662D}{\hat{r}}_{i,h}},
+$$ {#eq-sqrt-residual}
+
+where $$\textcolor[HTML]{A6662D}{\hat{r}}_{i,h}
+=
+\left|
+\textcolor[HTML]{A6662D}{y}_{i,h}
+-
+\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i})
+\right|.$$
+
+The adaptive scale network is trained by minimising
+
+$$
+\textcolor[HTML]{107591}{\mathcal{L}_{\sigma}} = \frac{1}{NH} \sum_{i=1}^{N} \sum_{h=1}^{H} \textcolor[HTML]{107591}{\ell_{\sigma}} \bigl( \textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta},h}(\textcolor[HTML]{A6662D}{\mathbf{x}}_{i}), \textcolor[HTML]{A6662D}{\hat{r}}_{i,h} \bigr),
+$$ {#eq-conformal-training}
+
+where the per-sample loss $\textcolor[HTML]{107591}{\ell_{\sigma}}$ is either the hybrid square-root loss or the Laplace negative log-likelihood:
+
+$$
+\textcolor[HTML]{107591}{\ell_{\sigma}}(\textcolor[HTML]{7035B7}{\sigma}, \textcolor[HTML]{A6662D}{\hat{r}}) = \begin{cases} \textcolor[HTML]{8D5DC5}{\lambda}\mathcal{R}^{2} + (1-\textcolor[HTML]{8D5DC5}{\lambda})|\mathcal{R}|, \quad \mathcal{R} = \textcolor[HTML]{7035B7}{\sigma} - \sqrt{\textcolor[HTML]{A6662D}{\hat{r}}}, & \text{hybrid square-root}, \\[4pt] \textcolor[HTML]{A6662D}{\hat{r}}/\textcolor[HTML]{7035B7}{\sigma} + \log(2\textcolor[HTML]{7035B7}{\sigma}), & \text{Laplace}. \end{cases}
+$$ {#eq-sigma-loss-cases}
+
+Both losses proved robust across datasets in a preliminary design evaluation. The square-root transformation is motivated by classical variance-stabilisation theory, whereby monotonic transformations are used to reduce heteroscedasticity and promote a more uniform variance structure across the response distribution [@Box1964]. In power-system forecasting, residual magnitudes often exhibit substantial heteroscedasticity, with high-demand and ramping periods producing both larger forecast errors and greater residual variance. Transforming the residual magnitude therefore reduces the influence of extreme errors during optimisation while preserving the relative ordering of uncertainty levels. Consequently, the hybrid loss learns a variance-stabilised representation of residual magnitude, with the resulting scale estimates squared at inference to recover the original residual scale required by the conformal non-conformity score in @eq-crf-score. In contrast, the Laplace loss directly models the residual scale through the negative log-likelihood of a Laplace distribution and therefore requires no inverse transformation.
+
+The two training stages can be scheduled either sequentially or through per-batch alternation. In the sequential schedule, Stage 1 occupies a fixed proportion $\textcolor[HTML]{8D5DC5}{\rho}$ of the training budget before the forecasting model is frozen and Stage 2 optimises the scale network. In the alternating schedule, each mini-batch performs a forecasting-model update followed by a scale-network update with gradients through the predictive mean stopped. Based on a preliminary design evaluation on both datasets, the per-batch alternating schedule with the Laplace scale loss is adopted throughout the remainder of the chapter. @alg-mlpgam-training summarises this configuration. The remaining variants differ only in the scheduling condition, the choice of scale loss, and, for the hybrid square-root loss, the squaring of the predicted scale at inference $\hat{\sigma}_{\mathrm{res}} = \sigma_{\theta}^{2}$.
+
+::: {#alg-mlpgam-training}
+```{=latex}
+\raggedright
+```
+
+| **Require:** Dataset $\textcolor[HTML]{A6662D}{\mathcal{D}}$; maximum epochs $\textcolor[HTML]{8D5DC5}{E}$; forecasting-model parameters $\textcolor[HTML]{7035B7}{\theta}_{\mu}$; scale-model parameters $\textcolor[HTML]{7035B7}{\theta}_{\sigma}$; optimisers $\mathcal{O}_{\mu}$ and $\mathcal{O}_{\sigma}$; loss weight $\textcolor[HTML]{8D5DC5}{\lambda}\in(0,1)$; Lasso coefficient $\textcolor[HTML]{8D5DC5}{\beta}\ge 0$; gate penalty weight $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}\ge 0$.
+| **for** epoch $e = 1,\dots,\textcolor[HTML]{8D5DC5}{E}$ **do**
+|     **for** mini-batch $(\textcolor[HTML]{A6662D}{\mathbf{x}},\textcolor[HTML]{A6662D}{\mathbf{y}})\subset\textcolor[HTML]{A6662D}{\mathcal{D}}$ **do**
+|         *▷ Stage 1 update: forecasting model, optimiser $\mathcal{O}_{\mu}$*
+|         $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}} \gets \textcolor[HTML]{107591}{f}_{\textcolor[HTML]{7035B7}{\theta}_{\mu}}(\textcolor[HTML]{A6662D}{\mathbf{x}})$
+|         $\textcolor[HTML]{107591}{\mathcal{L}}_{12} \gets \textcolor[HTML]{8D5DC5}{\lambda}\,\mathrm{MSE}(\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}},\textcolor[HTML]{A6662D}{\mathbf{y}}) + (1-\textcolor[HTML]{8D5DC5}{\lambda})\,\mathrm{MAE}(\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}},\textcolor[HTML]{A6662D}{\mathbf{y}})$
+|         $\textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{stage1}} \gets \textcolor[HTML]{107591}{\mathcal{L}}_{12} + \textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{lasso}} + \textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{gate}}$ ▷ @eq-lasso and @eq-loss-gate
+|         Update $\textcolor[HTML]{7035B7}{\theta}_{\mu}$ with $\mathcal{O}_{\mu}$ using $\nabla_{\textcolor[HTML]{7035B7}{\theta}_{\mu}} \textcolor[HTML]{107591}{\mathcal{L}}_{\mathrm{stage1}}$
+|         *▷ Stage 2 update: scale model on the same mini-batch, optimiser $\mathcal{O}_{\sigma}$*
+|         $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}} \gets \mathrm{stopgrad}\!\left(\textcolor[HTML]{107591}{f}_{\textcolor[HTML]{7035B7}{\theta}_{\mu}}(\textcolor[HTML]{A6662D}{\mathbf{x}})\right)$
+|         $\textcolor[HTML]{A6662D}{\hat{\mathbf{r}}} \gets \left|\textcolor[HTML]{A6662D}{\mathbf{y}} - \textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}}\right|$
+|         $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\sigma}}}_{\textcolor[HTML]{7035B7}{\theta}} \gets \textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}_{\sigma}}(\textcolor[HTML]{A6662D}{\mathbf{x}})$
+|         $\textcolor[HTML]{107591}{\mathcal{L}}_{\sigma} \gets \frac{1}{NH}\sum_{i,h} \left( \textcolor[HTML]{A6662D}{\hat{r}}_{i,h} / \textcolor[HTML]{A6662D}{\hat{\sigma}}_{i,h} + \log\left(2\textcolor[HTML]{A6662D}{\hat{\sigma}}_{i,h}\right) \right)$ ▷ Laplace loss
+|         Update $\textcolor[HTML]{7035B7}{\theta}_{\sigma}$ with $\mathcal{O}_{\sigma}$ using $\nabla_{\textcolor[HTML]{7035B7}{\theta}_{\sigma}} \textcolor[HTML]{107591}{\mathcal{L}}_{\sigma}$
+|     **end**
+|     Keep the parameters with the lowest validation loss; stop early if it has not improved for the patience period
+| **end**
+| *▷ Inference*
+| $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\mu}}}_{\textcolor[HTML]{7035B7}{\theta}} \gets \textcolor[HTML]{107591}{f}_{\textcolor[HTML]{7035B7}{\theta}_{\mu}}(\textcolor[HTML]{A6662D}{\mathbf{x}})$, $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\sigma}}}_{\textcolor[HTML]{7035B7}{\theta}} \gets \textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}_{\sigma}}(\textcolor[HTML]{A6662D}{\mathbf{x}})$ ▷ no rescaling of $\textcolor[HTML]{A6662D}{\hat{\boldsymbol{\sigma}}}_{\textcolor[HTML]{7035B7}{\theta}}$
+
+Two-stage training with per-batch alternation and the Laplace scale loss
+:::
+
+Holding the forecasting model fixed during Stage 2 ensures that the learned scale parameter $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$ captures local predictive uncertainty rather than functioning as an additional forecast-correction mechanism. Unless otherwise stated, all experiments use per-batch alternating two-stage training with the Laplace scale loss, validation-loss-based model selection, $\textcolor[HTML]{8D5DC5}{\beta}=10^{-6}$, an enabled feature gate with $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}$ selected by hyperparameter optimisation, and conformal calibration based on the absolute non-conformity score in @eq-crf-score. A separate calibration quantile is estimated for each forecast horizon under a nominal coverage level of $1-\textcolor[HTML]{8D5DC5}{\alpha}=0.90$.
+
+## Performance Evaluation Methodology {#sec-sec-chap7-methodology}
+
+
+
+This section presents the experimental methodology used to evaluate the proposed adaptive conformal forecasting framework. The evaluation assesses three key aspects of the framework: forecasting accuracy, uncertainty quantification performance, and model interpretability.
+
+### Datasets and Performance Metrics
+
+The evaluation uses the {{< acr MLVS-PT first_use=false >}} and {{< acr SPS-UK first_use=false >}} datasets and follows the preprocessing procedures and forecasting horizons established in @sec-chapter5-experiment-fpqr. Input features are selected using the rank-fusion procedure described in @sec-chap3-meter-analysis and applied as in @sec-chap-chapter-5. The resulting feature set comprises the highest-ranked exogenous variable ({{< acr Ghi first_use=false >}}), the two highest-ranked calendar features represented through Fourier-encoded timestamps, and the two highest-ranked autoregressive lags determined from the dataset-specific {{< acr ACF first_use=false >}}/{{< acr PACF first_use=false >}} seasonal structure. The same seasonal analysis determines the 48-sample input window. All features are standardised prior to model training.
+
+Point-forecasting performance is evaluated using {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}}, with the latter enabling scale-independent comparison across datasets. Probabilistic forecasting performance is evaluated using {{< acr PICP first_use=false >}}, {{< acr NMPI first_use=false >}}, {{< acr WS first_use=false >}}, and stratified {{< acr CWE first_use=false >}}, as introduced in @sec-chap-chapter-5 and discussed further in @sec-chap-chapter3. Methods that produce a complete predictive distribution additionally report the {{< acr CRPS first_use=false >}} [@gneiting2007strictly]. The {{< acr WS first_use=false >}} serves as the primary interval-quality metric because it jointly rewards narrow intervals and accurate coverage.
+
+Statistical comparisons are based on per-fold {{< acr MAE first_use=false >}} for point forecasting and per-fold {{< acr WS first_use=false >}} for probabilistic forecasting. Significance is assessed using the {{< acr DM first_use=false >}} test with Benjamini-Hochberg correction for multiple comparisons and the {{< acr MCS first_use=false >}} procedure [@hansen2011model], both at a significance level of $\alpha=0.05$. Unconditional interval coverage is further evaluated using the {{< acr KPT first_use=false >}} on the daily forecast windows. The metrics {{< acr CWE first_use=false >}}, {{< acr PICP first_use=false >}}, and {{< acr NMPI first_use=false >}} are reported as diagnostic measures and are not used directly for model ranking.
+
+### Experiment Protocol {#sec-sub-chap7-experiment-protocol}
+
+All experiments employ the rolling-origin backtesting protocol described in @sec-chap-chapter3. Ten evaluation folds are considered, each using a fixed four-month test window with the forecasting origin advancing by one month between consecutive folds. Within each fold, the pre-test period is partitioned into three strictly disjoint subsets: an expanding training set $\mathcal{D}_{\mathrm{train}}$, containing at least 12 months of data in the first fold, a two-month validation set $\mathcal{D}_{\mathrm{val}}$ used exclusively for model selection and early stopping, and a three-month calibration set $\mathcal{D}_{\mathrm{cal}}$ used exclusively for conformal calibration. The validation and test sets are identical across all models within a fold, and the test set remains strictly unseen throughout both training and calibration.
+
+::: {#fig-ch7-split-scheme layout="[[85],[85]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_pt.svg){#fig-ch7-split-scheme-pt}
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_uk.svg){#fig-ch7-split-scheme-uk}
+
+Rolling-origin cross-validation split scheme for the ten evaluation folds on (a) {{< acr MLVS-PT first_use=false >}} and (b) {{< acr SPS-UK first_use=false >}}. Each row shows one fold’s expanding training window, two-month validation set, three-month calibration set, and four-month test window, with the forecasting origin advancing by one month between consecutive folds.
+:::
+
+To ensure a fair comparison, the calibration set is reserved only for methods requiring conformal calibration. Methods that do not require a calibration stage, namely the point forecasters and native probabilistic forecasting heads, incorporate this period into their training set. Consequently, these baseline methods are trained on three additional months of data relative to the conformal approaches, providing a conservative evaluation of the proposed framework. The datasets, rank-fusion feature set, input window, and forecast horizon are identical to those of @sec-chap-chapter-5. The backtesting protocol differs only in the one-month rather than two-month increment between folds and in the calibration set, so the two chapters share a common experimental setting, although their fold-level values are not numerically identical.
+
+The resulting data-partitioning scheme is illustrated in @fig-ch7-split-scheme. For both datasets, the training window expands across folds while the validation, calibration, and test windows retain fixed durations.
+
+Hyperparameters are selected independently for each backbone and dataset using Bayesian optimisation with the tree-structured Parzen estimator [@optuna_2019]. Each optimisation uses a fixed pre-evaluation segment comprising twelve months of training data followed by three months of validation data that precede the first evaluation fold. The search uses 50 trials of up to 50 epochs, except for the {{< acr MLPGAM first_use=false >}} architectural study, which uses 65 trials because of the larger hyperparameter space. Once selected, hyperparameters remain fixed throughout all evaluation folds.
+
+For each fold, models are trained for a maximum of 100 epochs with early stopping based on validation loss and a patience of 40 epochs. The architectural evaluation repeats each condition over five random initialisations to assess robustness to stochastic training effects, whereas the probabilistic forecasting benchmark uses a single training run per fold and condition.
+
+### Experiment Description
+
+The evaluation consists of three experiments. The first experiment compares the proposed {{< acr MLPGAM first_use=false >}} backbone with the baseline {{< acr MLPF first_use=false >}} architecture to assess whether additive separation of historical observations and future covariates improves forecasting performance. The second experiment evaluates the principal components introduced in this chapter, including the differentiable feature gate, the adaptive scale model, and the conformal calibration procedure. The aim is to understand how each component contributes to robustness, interpretability, and uncertainty quantification performance. The third experiment benchmarks the complete {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} framework against established probabilistic forecasting methods.
+
+#### Experiment 1: Backbone Evaluation {#sec-sub-chap7-methodology-backbone}
+
+The first experiment evaluates the predictive capability of the proposed {{< acr MLPGAM first_use=false >}} backbone relative to the {{< acr MLPF first_use=false >}} architecture introduced in @sec-chap-four. The objective is to test the hypothesis that explicitly separating historical observations and known future covariates into dedicated additive components improves forecasting performance.
+
+To isolate the contribution of the forecasting architecture, {{< acr MLPGAM first_use=false >}} and {{< acr MLPF first_use=false >}} are evaluated under two forecasting settings. The first treats both models as point forecasters and assesses their predictive accuracy using the metrics defined in @sec-sec-chap7-methodology. The second evaluates the same models under an {{< acr SCP first_use=false >}} procedure, which estimates one calibration quantile per forecast horizon from the unscaled residual. Applying the same calibration procedure to both architectures ensures that any observed differences in interval quality arise from the forecasting model rather than the uncertainty quantification method.
+
+Each architecture is independently tuned for each dataset using the hyperparameter optimisation procedure described in @sec-sub-chap7-experiment-protocol. To account for variability arising from stochastic optimisation and parameter initialisation, each configuration is trained using five random seeds.
+
+#### Experiment 2: Framework Component Evaluation {#sec-sub-chap7-methodology-components}
+
+
+
+The second experiment evaluates the principal components introduced in this chapter. The objective is to assess the contribution of the differentiable feature gate, the adaptive scale model, and the conformal calibration procedure to forecast robustness, interpretability, and uncertainty quantification performance.
+
+The first study evaluates the feature-gating mechanism (@eq-mlpgam-gating) using the complete {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} framework. The gate is assessed under six configurations: disabled, enabled without sparsity regularisation ($\lambda_{\mathrm{gate}}=0$), the tuned configuration (proposed), and fixed penalty strengths $\lambda_{\mathrm{gate}} \in \{10^{-4},10^{-3},10^{-2}\}$. This design isolates the contributions of the gating mechanism and its sparsity penalty. To assess robustness to irrelevant inputs, each dataset is additionally augmented with four independent standard-normal covariates that serve as known noise features.
+
+Gate interpretability is evaluated by comparing the post-sigmoid gate value $\textcolor[HTML]{A6662D}{\eta}_{j}^{(m)}$ of input feature $j$ in branch $m$ (@eq-mlpgam-gating) with the gradient-based local sensitivity of the corresponding encoder. Sensitivity is defined as the root-mean-square gradient of the latent representation $\textcolor[HTML]{A6662D}{\mathbf{z}}^{(m)}$ (@eq-mlpgam-latent) with respect to the input feature,
+
+$$
+\textcolor[HTML]{107591}{\mathcal{S}}_{j}^{(m)} = \sqrt{ \frac{1}{N_{\mathrm{w}}\,T_{m}} \sum_{n=1}^{N_{\mathrm{w}}} \sum_{t=1}^{T_{m}} \left( \frac{\partial}{\partial \textcolor[HTML]{A6662D}{x}_{n,t,j}^{(m)}} \sum_{k} \textcolor[HTML]{A6662D}{z}_{n,k}^{(m)} \right)^{2} },
+$$ {#eq-ch7-gate-sensitivity}
+
+where $N_{\mathrm{w}}$ denotes the number of test windows, $T_{m}$ the branch-specific input length, and gradients are computed with respect to the ungated inputs. Gate faithfulness is quantified using the Spearman rank correlation between gate values and sensitivities,
+
+$$
+\textcolor[HTML]{107591}{\rho}_{\mathrm{faith}} = \textcolor[HTML]{107591}{\mathrm{Spearman}}\!\left( \left\{ \left( \textcolor[HTML]{A6662D}{\eta}_{j}^{(m)}, \textcolor[HTML]{107591}{\mathcal{S}}_{j}^{(m)} \right) \right\}_{(j,m) \in \mathcal{J}} \right),
+$$ {#eq-ch7-rho-faith}
+
+and, on the noise-augmented datasets, through the probability that a real feature receives a higher gate value than a noise feature,
+
+$$
+\textcolor[HTML]{107591}{\mathrm{AUC}}_{\mathrm{noise}} = \frac{1}{|\mathcal{F}_{\mathrm{real}}|\,|\mathcal{F}_{\mathrm{noise}}|} \sum_{a \in \mathcal{F}_{\mathrm{real}}} \sum_{b \in \mathcal{F}_{\mathrm{noise}}} \left[ \mathbb{I}\!\left( \textcolor[HTML]{A6662D}{\eta}_{a} > \textcolor[HTML]{A6662D}{\eta}_{b} \right) + \tfrac{1}{2}\,\mathbb{I}\!\left( \textcolor[HTML]{A6662D}{\eta}_{a} = \textcolor[HTML]{A6662D}{\eta}_{b} \right) \right],
+$$ {#eq-ch7-noise-auc}
+
+where $\mathcal{F}_{\mathrm{real}}$ and $\mathcal{F}_{\mathrm{noise}}$ denote the sets of real and injected-noise features, respectively, and $\mathbb{I}(\cdot)$ is the indicator function. Together, these measures assess whether the learned gate values faithfully reflect each feature’s contribution to the latent representations used for forecasting.
+
+The second study evaluates the uncertainty quantification framework. A single two-stage {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} model is trained within each fold and calibrated using four alternative strategies: horizon-wise calibration of the unscaled residual, pooled calibration across all horizons, horizon-wise calibration of the {{< acr CRC first_use=false >}}, and asymmetric calibration of the signed scaled residual. Because all conditions share identical point forecasts, differences in interval quality can be attributed solely to the calibration procedure. This design enables direct assessment of the benefits of horizon-specific, scale-adaptive, and asymmetric calibration.
+
+Finally, the interpretability afforded by the additive structure of {{< acr MLPGAM first_use=false >}} is examined by decomposing forecasts into their history, covariate, and offset components (@eq-mlpgam-forecast). Feature relevance derived from the learned gate values is compared with model-agnostic permutation importance [@Breiman2001], with agreement quantified using the Spearman rank correlation.
+
+#### Probabilistic Forecasting Benchmark {#sec-sub-chap7-methodology-benchmark}
+
+The final experiment evaluates the fully integrated forecasting framework. Whereas the architectural evaluation isolates individual components, this benchmark assesses whether the complete framework achieves competitive forecasting performance and reliable uncertainty quantification relative to established probabilistic forecasting approaches.
+
+The benchmark considers three representative probabilistic forecasting paradigms commonly used in power-system forecasting: {{< acr QR first_use=false >}}, {{< acr BNN first_use=false >}}, and parametric forecasting based on the Laplace distribution [@Koenker1978; @blundell2015weight; @sun2019using; @wang2017data]. All methods use the same tuned {{< acr MLPGAM first_use=false >}} backbone with the feature gate enabled, so performance differences reflect the uncertainty modelling strategy rather than the forecasting architecture.
+
+Combined with the previous architectural evaluation, this experiment comprehensively assesses whether the proposed framework achieves both high forecasting accuracy and well-calibrated uncertainty estimates, addressing the objectives of **RQ3**.
+
+## Results and Discussion {#sec-sec-chap7-results}
+
+
+
+### Experiment 1: Backbone Evaluation {#sec-sub-chap7-results-backbone}
+
+This experiment evaluates whether the proposed {{< acr MLPGAM first_use=false >}} backbone improves forecasting performance relative to the {{< acr MLPF first_use=false >}} architecture introduced in @sec-chap-four. Both architectures are compared as point forecasters and under an identical {{< acr SCP first_use=false >}} procedure, ensuring that any differences arise from the forecasting model rather than the calibration method. Statistical comparisons are based on per-fold {{< acr MAE first_use=false >}} for point accuracy and per-fold {{< acr WS first_use=false >}} for interval quality.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Model | {{< acr NRMSE first_use=false >}} | {{< acr MAE first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CWE first_use=false >}} (strat.) | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} | In {{< acr MCS first_use=false >}} ({{< acr MAE first_use=false >}} / {{< acr WS first_use=false >}}) |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} | 0.156 $\pm$ 0.016 | 4.12 $\pm$ 0.83 | – | – | – | – | Yes / – |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPGAM first_use=false >}} | 0.162 $\pm$ 0.010 | 4.26 $\pm$ 0.61 | – | – | – | – | Yes / – |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPF first_use=false >}} + {{< acr SCP first_use=false >}} | 0.158 $\pm$ 0.014 | 4.16 $\pm$ 0.77 | 26.25 $\pm$ 6.45 | 0.833 $\pm$ 0.118 | 0.884 $\pm$ 0.098 | 0.251 $\pm$ 0.083 | Yes / Yes |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPGAM first_use=false >}} + {{< acr SCP first_use=false >}} | 0.161 $\pm$ 0.010 | 4.24 $\pm$ 0.61 | 26.00 $\pm$ 5.17 | 0.840 $\pm$ 0.112 | 0.885 $\pm$ 0.086 | 0.252 $\pm$ 0.088 | Yes / Yes |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} | 0.136 $\pm$ 0.019 | 0.307 $\pm$ 0.049 | – | – | – | – | Yes / – |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPGAM first_use=false >}} | 0.133 $\pm$ 0.018 | 0.313 $\pm$ 0.045 | – | – | – | – | Yes / – |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPF first_use=false >}} + {{< acr SCP first_use=false >}} | 0.136 $\pm$ 0.020 | 0.312 $\pm$ 0.049 | 1.987 $\pm$ 0.324 | 0.782 $\pm$ 0.178 | 0.889 $\pm$ 0.064 | 0.129 $\pm$ 0.026 | Yes / No |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPGAM first_use=false >}} + {{< acr SCP first_use=false >}} | 0.135 $\pm$ 0.017 | 0.321 $\pm$ 0.039 | 1.874 $\pm$ 0.227 | 0.802 $\pm$ 0.141 | 0.889 $\pm$ 0.051 | 0.142 $\pm$ 0.025 | Yes / Yes |
+
+: Backbone comparison. Values are reported as mean $\pm$ standard deviation across ten folds, each averaged over five training seeds. The final column shows {{< acr MCS first_use=false >}} membership at the 95% confidence level using {{< acr MAE first_use=false >}} for all conditions and {{< acr WS first_use=false >}} for the {{< acr CP first_use=false >}} conditions. {#tbl-ch7-architectural tbl-colwidths="[7, 5, 13, 13, 13, 13, 13, 13, 12]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+@tbl-ch7-architectural compares the two backbone architectures as point forecasters and under the same split conformal calibration procedure. Results are reported as means and standard deviations across the ten evaluation folds, with fold-level metrics averaged across five random training seeds prior to statistical testing. Pairwise {{< acr DM first_use=false >}} results for {{< acr MAE first_use=false >}} are shown in @fig-ch7-architectural-significance.
+
+::: {#fig-ch7-architectural-significance layout="[[47,47]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_backbone_mae_significance_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_backbone_mae_significance_uk.svg)
+
+Pairwise {{< acr DM first_use=false >}} significance on the seed-averaged per-fold {{< acr MAE first_use=false >}} for the four backbone conditions. A light cell marks a pair whose difference is significant at $\textcolor[HTML]{8D5DC5}{\alpha}=0.05$, a dark cell a pair whose difference is not.
+:::
+
+Overall, the results provide no evidence that the additive structure of {{< acr MLPGAM first_use=false >}} improves point-forecasting performance. Across both datasets, {{< acr MLPF first_use=false >}} attains the lower {{< acr MAE first_use=false >}} in all four like-for-like comparisons, although the differences are small (1.8-3.3%) and none is statistically significant ($p_{\mathrm{adj}} \geq 0.066$). Consistent with this finding, the {{< acr MCS first_use=false >}} retains all four conditions on both datasets. Although the observed differences exceed retraining variability across the five random seeds, fold-to-fold variation is substantially larger and therefore dominates the statistical comparison.
+
+A secondary effect of the evaluation protocol is visible when comparing point forecasters with their conformalised counterparts. Because conformal calibration reserves a three-month calibration period, the conformalised models are trained on less data and therefore exhibit slightly higher {{< acr MAE first_use=false >}}. Comparisons throughout this chapter are therefore restricted to architectures of the same type.
+
+While the point-forecasting comparison is inconclusive, the interval comparison on {{< acr SPS-UK first_use=false >}} favours {{< acr MLPGAM first_use=false >}}. Under identical split conformal calibration, {{< acr MLPGAM first_use=false >}} achieves a 5.7% lower {{< acr WS first_use=false >}} than {{< acr MLPF first_use=false >}} (1.874 versus 1.987, $p_{\mathrm{adj}}=7.1\times10^{-4}$) and is the sole member of the {{< acr MCS first_use=false >}}. Both architectures attain identical empirical coverage ({{< acr PICP first_use=false >}}=0.889), while {{< acr MLPGAM first_use=false >}} produces slightly wider intervals ({{< acr NMPI first_use=false >}} 0.142 versus 0.129). Since split conformal intervals are determined by a quantile of the calibration residuals, a lower {{< acr WS first_use=false >}} despite wider intervals and equal coverage implies smaller exceedance magnitudes when observations fall outside the prediction interval. This suggests that {{< acr MLPGAM first_use=false >}} produces a more favourable upper-tail residual distribution rather than a smaller typical error, which is consistent with the similar {{< acr MAE first_use=false >}} values observed between the two backbones.
+
+Therefore, the experiment one results indicate that the group-additive formulation does not improve point-forecasting accuracy relative to {{< acr MLPF first_use=false >}}. Across both datasets, {{< acr MLPGAM first_use=false >}} is numerically less accurate in all four point-forecasting comparisons, although the differences are small and not statistically significant. Nevertheless, the interval-quality results on {{< acr SPS-UK first_use=false >}} suggest that the additive architecture yields a more favourable forecast-error distribution for uncertainty quantification. The principal value of {{< acr MLPGAM first_use=false >}} therefore appears to lie not in reducing point-forecasting error, but in providing a structural foundation for the uncertainty estimation and interpretability mechanisms evaluated in the subsequent experiment.
+
+### Experiment 2: Framework Component Evaluation {#sec-sub-chap7-results-components}
+
+Experiment 1 showed that the additive {{< acr MLPGAM first_use=false >}} backbone achieves forecasting accuracy comparable to that of {{< acr MLPF first_use=false >}}, while providing superior interval quality on {{< acr SPS-UK first_use=false >}}. This experiment therefore evaluates the principal components enabled by the architecture, namely the differentiable feature gate, the adaptive scale model, and the conformal calibration procedure. The objective is to determine whether these components improve robustness, uncertainty quantification, and interpretability.
+
+#### Feature-Gate Robustness {#sec-sub-chap7-results-gating}
+
+
+
+@tbl-ch7-gating compares six gating configurations on both the curated feature set and an augmented feature set containing four independent noise covariates. The results show that the gate provides little benefit when inputs have already been curated, but substantially improves robustness when irrelevant variables are introduced.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Condition | {{< acr WS first_use=false >}}, curated | {{< acr WS first_use=false >}}, with noise | $\Delta${{< acr WS first_use=false >}} (%) | $\rho_{\mathrm{faith}}$ | Noise AUC | In {{< acr MCS first_use=false >}} |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | No gate | 25.62 $\pm$ 4.44 | 29.66 $\pm$ 4.94 | +15.8 | – | – | Yes / Yes |
+| {{< acr MLVS-PT first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=0$ | 26.02 $\pm$ 5.03 | 31.21 $\pm$ 11.79 | +20.0 | 0.77 $\pm$ 0.11 | 0.14 $\pm$ 0.27 | No / Yes |
+| {{< acr MLVS-PT first_use=false >}} | Gate, tuned (proposed) | 25.17 $\pm$ 4.59 | 27.87 $\pm$ 5.80 | +10.8 | 0.85 $\pm$ 0.09 | 0.38 $\pm$ 0.07 | Yes / Yes |
+| {{< acr MLVS-PT first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-4}$ | 25.13 $\pm$ 4.71 | 30.89 $\pm$ 12.05 | +22.9 | 0.68 $\pm$ 0.11 | 0.13 $\pm$ 0.24 | Yes / Yes |
+| {{< acr MLVS-PT first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-3}$ | 25.68 $\pm$ 4.56 | 28.53 $\pm$ 6.35 | +11.1 | 0.85 $\pm$ 0.07 | 0.27 $\pm$ 0.14 | No / Yes |
+| {{< acr MLVS-PT first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-2}$ | 28.02 $\pm$ 10.02 | 28.10 $\pm$ 6.08 | +0.3 | 0.27 $\pm$ 0.48 | 0.30 $\pm$ 0.04 | No / Yes |
+| {{< acr SPS-UK first_use=false >}} | No gate | 1.690 $\pm$ 0.237 | 2.161 $\pm$ 0.177 | +27.9 | – | – | Yes / No |
+| {{< acr SPS-UK first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=0$ | 1.795 $\pm$ 0.253 | 2.063 $\pm$ 0.225 | +14.9 | 0.25 $\pm$ 0.13 | 0.12 $\pm$ 0.19 | No / No |
+| {{< acr SPS-UK first_use=false >}} | Gate, tuned (proposed) | 1.660 $\pm$ 0.175 | 2.081 $\pm$ 0.254 | +25.3 | 0.59 $\pm$ 0.17 | 0.14 $\pm$ 0.28 | Yes / No |
+| {{< acr SPS-UK first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-4}$ | 1.794 $\pm$ 0.245 | 2.015 $\pm$ 0.244 | +12.4 | 0.27 $\pm$ 0.19 | 0.11 $\pm$ 0.19 | No / Yes |
+| {{< acr SPS-UK first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-3}$ | 1.647 $\pm$ 0.192 | 2.078 $\pm$ 0.213 | +26.2 | 0.70 $\pm$ 0.11 | 0.09 $\pm$ 0.03 | Yes / No |
+| {{< acr SPS-UK first_use=false >}} | Gate, $\textcolor[HTML]{8D5DC5}{\lambda_{\mathrm{gate}}}=10^{-2}$ | 1.680 $\pm$ 0.270 | 1.995 $\pm$ 0.228 | +18.8 | 0.75 $\pm$ 0.11 | 0.37 $\pm$ 0.01 | Yes / Yes |
+
+: Feature-gate evaluation on curated and noise-augmented inputs. Values are reported as mean $\pm$ standard deviation across ten evaluation folds. $\Delta${{< acr WS first_use=false >}} measures robustness to four injected noise covariates, $\rho_{\mathrm{faith}}$ measures agreement between gate values and feature sensitivities, and Noise AUC measures discrimination between genuine and noise features ($0.5$ indicates no separation). {#tbl-ch7-gating tbl-colwidths="[7, 23, 14, 14, 6, 14, 14, 9]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+On the curated inputs, the gate does not significantly improve performance relative to the ungated model. Although the tuned configuration attains the lowest mean {{< acr WS first_use=false >}} on both datasets, the improvements are small (1.7% on {{< acr MLVS-PT first_use=false >}} and 1.8% on {{< acr SPS-UK first_use=false >}}) and not statistically significant. This behaviour is visible in @fig-ch7-gating-comparison, where the tuned gate remains close to the ungated baseline. In contrast, the unpenalised gate performs significantly worse than the tuned configuration on both datasets and is excluded from the {{< acr MCS first_use=false >}}. The gate therefore offers no intrinsic benefit when informative inputs have already been identified, while sparsity regularisation is necessary to prevent performance degradation.
+
+::: {#fig-ch7-gating-comparison layout="[[40,40]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_gating_penalty_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_gating_penalty_uk.svg)
+
+Change in {{< acr WS first_use=false >}} relative to the ungated model as the gate penalty increases, evaluated on the curated inputs and on the same inputs augmented with four noise covariates. Negative values indicate an improvement over the ungated model. The gate provides limited benefit on curated inputs but becomes increasingly beneficial as irrelevant variables are introduced.
+:::
+
+![Increase in {{< acr WS first_use=false >}} caused by augmenting the input set with four independent noise covariates. Smaller increases indicate greater robustness to irrelevant inputs.](../figures/chapter-7/fig_ch7_arch_gating_noise_degradation.svg){#fig-ch7-gating-noise width="55%"}
+
+@fig-ch7-gating-comparison, @fig-ch7-gating-noise and @fig-ch7-gating-significance illustrate the effect of the gate penalty under increasing levels of irrelevant information. Noise augmentation degrades every configuration, but the degradation is consistently smaller for penalised gates than for the ungated model. On {{< acr MLVS-PT first_use=false >}}, the tuned gate reduces the increase in {{< acr WS first_use=false >}} from 15.8% to 10.8% and significantly outperforms the ungated model. On {{< acr SPS-UK first_use=false >}}, the strongest penalty ($\lambda_{\mathrm{gate}}=10^{-2}$) provides the greatest robustness, reducing degradation from 27.9% to 18.8% and achieving a 7.7% lower {{< acr WS first_use=false >}} than the ungated model.
+
+The corresponding {{< acr DM first_use=false >}} tests (@fig-ch7-gating-significance) confirm that these improvements are statistically significant. The gate therefore improves robustness to irrelevant inputs, although the optimal penalty strength remains dataset dependent.
+
+::: {#fig-ch7-gating-significance layout="[[45,45],[45,45]]"}
+![{{< acr MLVS-PT first_use=false >}}, curated](../figures/chapter-7/fig_ch7_arch_gating_ws_significance_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}, curated](../figures/chapter-7/fig_ch7_arch_gating_ws_significance_uk.svg)
+
+![{{< acr MLVS-PT first_use=false >}}, with noise](../figures/chapter-7/fig_ch7_arch_gating_noise_ws_significance_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}, with noise](../figures/chapter-7/fig_ch7_arch_gating_noise_ws_significance_uk.svg)
+
+Pairwise {{< acr DM first_use=false >}} significance tests on per-fold {{< acr WS first_use=false >}} for the six gating configurations, with Benjamini-Hochberg correction. Light cells indicate significant differences at $\alpha=0.05$.
+:::
+
+This finding complements Experiment 1. Although the additive {{< acr MLPGAM first_use=false >}} architecture did not improve point-forecasting accuracy relative to {{< acr MLPF first_use=false >}}, the gate introduces an effective regularisation mechanism that improves robustness when feature selection is imperfect. Its contribution therefore lies primarily in mitigating the impact of irrelevant inputs rather than improving forecasting performance directly.
+
+#### Feature-Gate Interpretability {#sec-sub-chap7-results-gate-interpretability}
+
+The mechanism underlying this robustness is examined through the faithfulness and noise-discrimination measures reported in @tbl-ch7-gating and the feature-level gate values shown in @fig-ch7-gate-values.
+
+::: {#fig-ch7-gate-values layout="[[85],[85]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_gate_values_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_gate_values_uk.svg)
+
+Mean post-sigmoid gate values on the noise-augmented datasets for the tuned gate and the strongest penalty ($\lambda_{\mathrm{gate}}=10^{-2}$). Injected noise variables appear to the right of the vertical separator. Noise features frequently receive gate values comparable to those of genuine inputs, indicating that the gate acts through shrinkage rather than explicit feature selection.
+:::
+
+Gate values exhibit a strong relationship with gradient-based sensitivities. The tuned configuration achieves mean Spearman correlations of $0.85 \pm 0.09$ on {{< acr MLVS-PT first_use=false >}} and $0.59 \pm 0.17$ on {{< acr SPS-UK first_use=false >}}, indicating that the gate provides a faithful representation of the encoder’s local sensitivity to each input. Under stronger regularisation, this correlation increases further, approaching 0.9 on the noise-augmented datasets.
+
+However, the gate does not behave as a feature selector. Noise-separation AUC values remain below 0.5 for all gated configurations, indicating that noise features frequently receive gate values comparable to, or higher than, those assigned to genuine inputs. Inspection of @fig-ch7-gate-values confirms this behaviour. On {{< acr SPS-UK first_use=false >}}, the tuned gate assigns higher values to all injected noise features than to any genuine input feature. Even under the strongest penalty, the mean gate value assigned to real and noise variables differs by less than 0.01 on both datasets, indicating that the penalty shrinks all inputs rather than selectively suppressing irrelevant ones.
+
+The robustness benefits of the gate therefore arise not from selective identification of irrelevant variables, but from approximately uniform shrinkage of all inputs. In this sense, the penalised gate behaves more like an input-level regulariser than a feature-selection mechanism. Gate values should therefore be interpreted as indicators of local model reliance rather than measures of global feature importance.
+
+#### Additive Model Interpretability {#sec-sub-chap7-results-additive-interpretability}
+
+
+
+The previous analysis showed that gate values provide a faithful indication of local model reliance, but do not reliably identify important features. The interpretability of {{< acr MLPGAM first_use=false >}} therefore rests primarily on its additive structure, which provides an exact decomposition of every forecast into history, covariate, and offset components.
+
+::: {#fig-ch7-interp-decomposition layout="[[45,45],[45,45]]"}
+![Mean branch terms, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_branch_profile_pt.svg)
+
+![Mean branch terms, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_branch_profile_uk.svg)
+
+![One day, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_decomposition_pt.svg)
+
+![One day, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_decomposition_uk.svg)
+
+Exact decomposition of the {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} forecast into history, covariate, and offset components. The additive structure reveals how known-future covariates explain the photovoltaic-driven midday trough and evening load recovery, while the history branch captures the underlying demand level.
+:::
+
+@fig-ch7-interp-decomposition illustrates this decomposition. Because the predictive mean is constructed as the sum of these components (@eq-mlpgam-forecast), the attribution is exact and reproduces the forecast to machine precision. Across the test folds, the covariate branch accounts for 56.7% of the absolute branch contribution on {{< acr MLVS-PT first_use=false >}} and 62.2% on {{< acr SPS-UK first_use=false >}}. Its daily profile closely follows the photovoltaic generation cycle, reducing the forecast during periods of high solar production and increasing it during the evening demand peak. The history branch and offset primarily determine the underlying demand level, while the covariate branch captures predictable deviations driven by known-future information.
+
+::: {#fig-ch7-interp-importance layout="[[45,45]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_importance_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_interp_importance_uk.svg)
+
+Comparison between learned gate values and permutation importance. Values are normalised by their maximum and averaged across the ten evaluation folds. The weak correspondence between the two measures demonstrates that gate values reflect local encoder sensitivity rather than global feature importance.
+:::
+
+Feature-level analysis provides a further contrast between the additive structure and the gate. As shown in @fig-ch7-interp-importance, the known-future {{< acr Ghi first_use=false >}} variable is the most important predictor on both datasets, increasing test {{< acr MAE first_use=false >}} by 34.8% on {{< acr MLVS-PT first_use=false >}} and 83.0% on {{< acr SPS-UK first_use=false >}} when permuted, while the most recent net-load observation is the second most important feature. In contrast, gate values show only weak agreement with permutation importance, with fold-wise Spearman correlations of $0.16 \pm 0.22$ on {{< acr MLVS-PT first_use=false >}} and $0.39 \pm 0.13$ on {{< acr SPS-UK first_use=false >}}. This confirms the conclusion of the previous subsection that gate values reflect local encoder sensitivity rather than global feature importance.
+
+These results indicate that the principal interpretability benefit of {{< acr MLPGAM first_use=false >}} arises from its additive decomposition rather than from its gate values. Whereas the gate provides a local view of model reliance on individual inputs, the additive architecture yields an exact and globally consistent explanation of how historical observations and known-future covariates combine to produce each forecast. This form of attribution is both more interpretable and more faithful to forecasting performance than the gate values alone.
+
+#### Conformal Calibration Evaluation {#sec-sub-chap7-results-calibration}
+
+The final component study evaluates the uncertainty quantification framework. All calibration variants are applied to the same trained {{< acr MLPGAM first_use=false >}} model within each fold, ensuring that the point forecast remains unchanged and that differences in interval quality originate solely from the calibration procedure. @tbl-ch7-calibration reports aggregate performance metrics, while @fig-ch7-calibration-horizon resolves empirical coverage and interval width by forecast horizon.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Calibration | {{< acr MAE first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} | Coverage deviation | Coverage range | In {{< acr MCS first_use=false >}} |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | Pooled {{< acr SCP first_use=false >}} | 4.36 $\pm$ 0.63 | 28.82 $\pm$ 4.43 | 0.894 $\pm$ 0.070 | 0.281 $\pm$ 0.093 | 0.062 | 0.692 to 0.994 | No |
+| {{< acr MLVS-PT first_use=false >}} | Horizon-wise {{< acr SCP first_use=false >}} | 4.36 $\pm$ 0.63 | 27.07 $\pm$ 5.74 | 0.882 $\pm$ 0.095 | 0.260 $\pm$ 0.099 | 0.020 | 0.839 to 0.930 | Yes |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr CRC first_use=false >}} | 4.36 $\pm$ 0.63 | 26.80 $\pm$ 4.71 | 0.895 $\pm$ 0.085 | 0.258 $\pm$ 0.075 | 0.015 | 0.837 to 0.935 | Yes |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr CRC first_use=false >}}, signed | 4.36 $\pm$ 0.63 | 26.65 $\pm$ 4.78 | 0.876 $\pm$ 0.079 | 0.251 $\pm$ 0.077 | 0.027 | 0.802 to 0.928 | Yes |
+| {{< acr SPS-UK first_use=false >}} | Pooled {{< acr SCP first_use=false >}} | 0.321 $\pm$ 0.049 | 2.680 $\pm$ 0.388 | 0.900 $\pm$ 0.062 | 0.257 $\pm$ 0.067 | 0.109 | 0.639 to 1.000 | No |
+| {{< acr SPS-UK first_use=false >}} | Horizon-wise {{< acr SCP first_use=false >}} | 0.321 $\pm$ 0.049 | 1.948 $\pm$ 0.352 | 0.889 $\pm$ 0.071 | 0.138 $\pm$ 0.032 | 0.027 | 0.829 to 0.958 | No |
+| {{< acr SPS-UK first_use=false >}} | {{< acr CRC first_use=false >}} | 0.321 $\pm$ 0.049 | 1.768 $\pm$ 0.301 | 0.896 $\pm$ 0.037 | 0.139 $\pm$ 0.027 | 0.021 | 0.832 to 0.941 | Yes |
+| {{< acr SPS-UK first_use=false >}} | {{< acr CRC first_use=false >}}, signed | 0.321 $\pm$ 0.049 | 1.844 $\pm$ 0.395 | 0.870 $\pm$ 0.039 | 0.130 $\pm$ 0.027 | 0.034 | 0.793 to 0.930 | No |
+
+: Comparison of four calibration strategies applied to a common forecasting model. Values are reported as mean $\pm$ standard deviation across ten evaluation folds. Coverage deviation is the mean absolute deviation from the nominal 90% coverage across the 48 forecast horizons. Since all methods use the same point forecasts, differences are attributable solely to calibration. {#tbl-ch7-calibration tbl-colwidths="[6, 13, 12, 12, 12, 12, 16, 13, 5]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+The clearest result is that horizon-wise calibration consistently outperforms pooled calibration. Relative to pooled {{< acr SCP first_use=false >}}, horizon-wise {{< acr SCP first_use=false >}} reduces {{< acr WS first_use=false >}} by 6.5% on {{< acr MLVS-PT first_use=false >}} and 37.6% on {{< acr SPS-UK first_use=false >}}, with both differences significant and pooled calibration excluded from the {{< acr MCS first_use=false >}}. Since the point forecast is identical, these improvements arise entirely from calibration.
+
+::: {#fig-ch7-calibration-horizon layout="[[45,45],[45,45]]"}
+![Coverage, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_calibration_coverage_pt.svg)
+
+![Coverage, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_calibration_coverage_uk.svg)
+
+![Width, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_arch_calibration_width_pt.svg)
+
+![Width, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_arch_calibration_width_uk.svg)
+
+Empirical coverage and mean interval width by forecast horizon for the four calibration procedures. Coverage is evaluated against the nominal 90% level. Horizon-wise calibration adapts interval width to the varying uncertainty across the day, whereas pooled calibration applies a single interval width to all horizons.
+:::
+
+@fig-ch7-calibration-horizon explains the source of this improvement. Although pooled and horizon-wise calibration achieve similar marginal coverage, pooled calibration attains this coverage by averaging over periods of substantially different uncertainty. Consequently, it over-covers during low-uncertainty overnight periods and under-covers during the afternoon, when photovoltaic uncertainty is highest. Horizon-wise calibration largely removes this effect by allowing interval width to vary across the day, reducing the mean coverage deviation from nominal coverage from 0.062 to 0.020 on {{< acr MLVS-PT first_use=false >}} and from 0.109 to 0.027 on {{< acr SPS-UK first_use=false >}}. The largest intervals occur during peak solar generation hours, consistent with photovoltaic variability being a dominant source of net-load uncertainty.
+
+Learning an adaptive scale provides a further improvement. Relative to horizon-wise {{< acr SCP first_use=false >}}, {{< acr CRC first_use=false >}} reduces {{< acr WS first_use=false >}} by 9.2% on {{< acr SPS-UK first_use=false >}} and by 1.0% on {{< acr MLVS-PT first_use=false >}}, with the improvement significant only on {{< acr SPS-UK first_use=false >}}. Importantly, these gains are achieved without increasing interval width. Instead, {{< acr CRC first_use=false >}} improves coverage both globally and across individual horizons, achieving the smallest coverage deviations and highest stratified {{< acr CWE first_use=false >}} values of all calibration procedures.
+
+The learned scale therefore contributes through within-horizon adaptation. Whereas horizon-wise calibration captures systematic variations in uncertainty across the day, the adaptive scale reallocates interval width across individual days within the same horizon, widening intervals during uncertain operating conditions and narrowing them during more predictable periods. This additional flexibility is particularly beneficial on {{< acr SPS-UK first_use=false >}}, where day-to-day variability in uncertainty is larger.
+
+The signed score provides no practical benefit. Although signed {{< acr CRC first_use=false >}} reduces the asymmetry between upper- and lower-tail errors, it consistently under-covers and increases {{< acr WS first_use=false >}} relative to the absolute-score formulation. On {{< acr SPS-UK first_use=false >}}, the degradation is statistically significant and the {{< acr MCS first_use=false >}} excludes the signed variant. This behaviour reflects the greater sensitivity of signed calibration to shifts between the calibration and test periods. Because each tail is calibrated separately, changes in the location of the error distribution affect both interval bounds. In contrast, the absolute-score formulation depends only on the magnitude of forecast errors and is therefore more robust under the calibration-to-test shifts observed in these datasets.
+
+::: {#fig-ch7-calibration-example layout="[[30,30,30]]"}
+![{{< acr MLVS-PT first_use=false >}}, Pooled SCP (fixed)](../figures/chapter-7/fig_ch7_arch_calibration_example_fixed_pt.svg)
+
+![{{< acr MLVS-PT first_use=false >}}, Horizon-wise SCP](../figures/chapter-7/fig_ch7_arch_calibration_example_adaptive_pt.svg)
+
+![{{< acr MLVS-PT first_use=false >}}, CRC](../figures/chapter-7/fig_ch7_arch_calibration_example_crc_pt.svg)
+
+Illustrative comparison of pooled {{< acr SCP first_use=false >}}, horizon-wise {{< acr SCP first_use=false >}}, and {{< acr CRC first_use=false >}} on representative test days. All three procedures share the same point forecast and differ only in the interval construction. Horizon-wise calibration reallocates interval width across the day, while {{< acr CRC first_use=false >}} additionally adapts interval width to the uncertainty of the specific day.
+:::
+
+The behaviour of the three procedures is illustrated in @fig-ch7-calibration-example. Pooled calibration applies a constant interval width to all horizons regardless of forecast difficulty. Horizon-wise calibration adapts width across the day, producing narrower intervals during stable overnight periods and wider intervals during periods of high photovoltaic variability. {{< acr CRC first_use=false >}} retains this horizon dependence while further adapting interval width to the uncertainty of the specific forecast day. Consequently, it achieves the lowest {{< acr WS first_use=false >}} on both datasets while maintaining reliable coverage.
+
+This results establish a clear hierarchy of benefits. Horizon-wise calibration provides the largest improvement by accounting for systematic variations in uncertainty across the forecast horizon. Adaptive scaling delivers a further gain by modelling day-to-day changes in uncertainty within each horizon. In contrast, asymmetric calibration offers no advantage under the distribution shifts present in these datasets. These findings justify the final framework design adopted in the benchmark experiment: horizon-wise conformal calibration of residuals scaled by the learned adaptive uncertainty model {{< acr CRC first_use=false >}}.
+
+### Experiment 3: Probabilistic Forecasting Benchmark {#sec-sub-chap7-results-benchmark}
+
+
+
+Experiments 1 and 2 established that the proposed framework provides competitive forecasting accuracy, improved robustness to irrelevant inputs, and effective adaptive calibration. The final experiment evaluates whether these advantages translate into improved probabilistic forecasting performance relative to established approaches. Because all benchmark methods share the same tuned {{< acr MLPGAM first_use=false >}} backbone, performance differences can be attributed primarily to the uncertainty quantification strategy rather than the forecasting architecture.
+
+@tbl-ch7-benchmark summarises the benchmark results. Across both datasets, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} attains the lowest mean {{< acr WS first_use=false >}}, indicating the best overall balance between interval sharpness and calibration. On {{< acr SPS-UK first_use=false >}}, it significantly outperforms all competing methods and is the sole member of the {{< acr MCS first_use=false >}}. On {{< acr MLVS-PT first_use=false >}}, it remains statistically tied with {{< acr QR first_use=false >}}, although it achieves the lowest average {{< acr WS first_use=false >}}. These results suggest that adaptive, horizon-wise conformal calibration consistently provides interval quality that is at least competitive with, and often superior to, established probabilistic forecasting methods.
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\begin{landscape}
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+{\footnotesize
+```
+:::
+
+| Dataset | Model | {{< acr NRMSE first_use=false >}} | {{< acr MAE first_use=false >}} | {{< acr WS first_use=false >}} | {{< acr CRPS first_use=false >}} | {{< acr CWE first_use=false >}} (strat.) | {{< acr PICP first_use=false >}} | {{< acr NMPI first_use=false >}} | Miscoverage ({{< acr KPT first_use=false >}} $p$) |
+|:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| {{< acr MLVS-PT first_use=false >}} | {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} (proposed) | 0.155 $\pm$ 0.015 | 4.09 $\pm$ 0.75 | **25.54 $\pm$ 5.89** | – | 0.846 $\pm$ 0.131 | 0.888 $\pm$ 0.097 | 0.234 $\pm$ 0.063 | 11.2 (0.17) |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr QR first_use=false >}} | 0.153 $\pm$ 0.015 | 4.04 $\pm$ 0.83 | 26.16 $\pm$ 3.01 | 2.82 $\pm$ 0.49 | 0.876 $\pm$ 0.017 | 0.951 $\pm$ 0.025 | 0.310 $\pm$ 0.070 | 4.9 (\<0.01) |
+| {{< acr MLVS-PT first_use=false >}} | {{< acr BNN first_use=false >}} | 0.193 $\pm$ 0.025 | 5.03 $\pm$ 1.03 | 34.62 $\pm$ 4.36 | 3.79 $\pm$ 0.54 | 0.747 $\pm$ 0.098 | 0.910 $\pm$ 0.111 | 0.379 $\pm$ 0.157 | 9.0 (0.22) |
+| {{< acr MLVS-PT first_use=false >}} | Laplace | 0.151 $\pm$ 0.015 | **3.99 $\pm$ 0.76** | 29.55 $\pm$ 8.36 | 3.01 $\pm$ 0.63 | 0.499 $\pm$ 0.073 | 0.666 $\pm$ 0.064 | 0.132 $\pm$ 0.027 | 33.3 (\<0.01) |
+| {{< acr SPS-UK first_use=false >}} | {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} (proposed) | 0.126 $\pm$ 0.018 | 0.290 $\pm$ 0.045 | **1.665 $\pm$ 0.275** | – | 0.813 $\pm$ 0.129 | 0.900 $\pm$ 0.031 | 0.120 $\pm$ 0.019 | 10.1 (0.92) |
+| {{< acr SPS-UK first_use=false >}} | {{< acr QR first_use=false >}} | 0.130 $\pm$ 0.020 | 0.303 $\pm$ 0.054 | 2.662 $\pm$ 0.183 | 0.242 $\pm$ 0.031 | 0.867 $\pm$ 0.032 | 0.986 $\pm$ 0.011 | 0.342 $\pm$ 0.037 | 1.6 (\<0.01) |
+| {{< acr SPS-UK first_use=false >}} | {{< acr BNN first_use=false >}} | 0.185 $\pm$ 0.021 | 0.482 $\pm$ 0.075 | 3.212 $\pm$ 0.534 | 0.363 $\pm$ 0.047 | 0.739 $\pm$ 0.120 | 0.960 $\pm$ 0.072 | 0.412 $\pm$ 0.124 | 3.9 (\<0.01) |
+| {{< acr SPS-UK first_use=false >}} | Laplace | 0.128 $\pm$ 0.020 | **0.286 $\pm$ 0.045** | 1.750 $\pm$ 0.300 | 0.208 $\pm$ 0.033 | 0.441 $\pm$ 0.080 | 0.775 $\pm$ 0.040 | 0.085 $\pm$ 0.020 | 22.4 (\<0.01) |
+
+: Probabilistic forecasting benchmark. Values are reported as mean $\pm$ standard deviation across ten evaluation folds. {{< acr CRPS first_use=false >}} is undefined for {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}}, which produces prediction intervals rather than full predictive distributions. {#tbl-ch7-benchmark tbl-colwidths="[5, 10, 10, 10, 10, 10, 10, 10, 10, 12]"}
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+}
+```
+:::
+
+::: {.content-visible when-format="pdf"}
+```{=latex}
+\end{landscape}
+```
+:::
+
+The benchmark’s strongest result concerns interval quality. On {{< acr SPS-UK first_use=false >}}, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} achieves a {{< acr WS first_use=false >}} of 1.665, outperforming Laplace forecasting by 4.9%, {{< acr QR first_use=false >}} by 37.5%, and {{< acr BNN first_use=false >}} by 48.2%, with all differences statistically significant. It ranks first in nine of the ten folds and is the only model retained by the {{< acr MCS first_use=false >}}. On {{< acr MLVS-PT first_use=false >}}, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} attains the lowest mean {{< acr WS first_use=false >}} and significantly outperforms Laplace and {{< acr BNN first_use=false >}}, while remaining statistically indistinguishable from {{< acr QR first_use=false >}}.
+
+The competing methods fail in distinct ways. {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}} achieve high coverage by producing substantially wider intervals, with {{< acr NMPI first_use=false >}} values between 1.3 and 3.4 times larger than those of {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}}. Conversely, Laplace forecasting produces the sharpest intervals but under-covers severely on both datasets. The same behaviour of these heads is observed in @sec-chap-chapter-5, which indicates that it reflects the probabilistic representation rather than the evaluation setting. The proposed framework occupies the balance favoured by the {{< acr WS first_use=false >}}, combining comparatively narrow intervals with coverage close to the nominal level. This behaviour is reflected in @fig-ch7-benchmark-significance, where {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} consistently achieves the strongest trade-off between sharpness and calibration across both datasets.
+
+::: {#fig-ch7-benchmark-significance layout="[[34,34,34],[34]]"}
+![{{< acr WS first_use=false >}}, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_bench_ws_significance_pt.svg)
+
+![{{< acr WS first_use=false >}}, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_bench_ws_significance_uk.svg)
+
+![{{< acr MAE first_use=false >}}, {{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_bench_mae_significance_pt.svg)
+
+![{{< acr MAE first_use=false >}}, {{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_bench_mae_significance_uk.svg)
+
+Pairwise {{< acr DM first_use=false >}} significance tests on per-fold {{< acr WS first_use=false >}} and {{< acr MAE first_use=false >}}, with Benjamini-Hochberg correction. Light cells denote statistically significant differences at $\alpha=0.05$.
+:::
+
+The remaining tie between {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} and {{< acr QR first_use=false >}} on {{< acr MLVS-PT first_use=false >}} is concentrated in folds spanning seasonal transitions. As discussed later in the coverage analysis, these folds exhibit the largest deviations from exchangeability between the calibration and test periods, suggesting that the tie reflects seasonal calibration drift rather than a systematic limitation of the proposed framework.
+
+Because all methods share the same forecasting backbone, large differences in point accuracy are not expected. The benchmark instead assesses whether improved interval quality can be achieved without sacrificing forecasting performance. Nevertheless, the proposed framework maintains competitive accuracy. On {{< acr MLVS-PT first_use=false >}}, Laplace forecasting achieves the lowest {{< acr MAE first_use=false >}} (3.99), while {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} records 4.09, a 2.4% increase that is statistically significant. However, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} is not significantly different from {{< acr QR first_use=false >}}. On {{< acr SPS-UK first_use=false >}}, its {{< acr MAE first_use=false >}} of 0.290 is statistically indistinguishable from the best-performing Laplace model (0.286) and significantly better than both {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}}. It also attains the lowest {{< acr NRMSE first_use=false >}} of all methods.
+
+The remaining difference between {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} and Laplace forecasting is small and partly attributable to the calibration protocol. As shown in Experiment 1, reserving a calibration window reduces the amount of data available for training and can increase {{< acr MAE first_use=false >}} by up to 2.7%. The proposed framework therefore achieves substantially improved interval quality while incurring little practical loss in forecasting accuracy.
+
+Coverage reliability provides the strongest evidence in favour of the proposed framework. {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} is the only method whose coverage is not rejected by the {{< acr KPT first_use=false >}} on either dataset, achieving miscoverage rates of 11.2% on {{< acr MLVS-PT first_use=false >}} and 10.1% on {{< acr SPS-UK first_use=false >}}, both close to the nominal 10% target. In contrast, {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}} systematically over-cover, while Laplace forecasting under-covers substantially on both datasets.
+
+Although aggregate coverage is close to the nominal level, fold-level results reveal a systematic seasonal pattern. @fig-ch7-benchmark-coverage shows that aggregate coverage conceals a seasonal pattern. The lowest coverages of {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} occur in folds whose test windows begin during transitions into winter, particularly on {{< acr MLVS-PT first_use=false >}}. Because the conformal quantiles are estimated using the three months immediately preceding the test window, these folds exhibit the largest departures from the exchangeability assumption between calibration and test residuals. As calibration and test windows become more seasonally aligned, coverage returns towards its nominal level.
+
+::: {#fig-ch7-benchmark-coverage layout="[[75],[75]]"}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_bench_fold_coverage_pt.svg)
+
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_bench_fold_coverage_uk.svg)
+
+Empirical coverage of each forecasting method across the ten evaluation folds. Cells are coloured by deviation from the nominal 90% coverage level, highlighting systematic over- and under-coverage patterns across seasons.
+:::
+
+A similar effect was observed in the horizon-wise calibration study of Experiment 2, suggesting that seasonal distribution shifts represent the primary source of residual miscalibration. Addressing this limitation through seasonally weighted calibration or adaptive score weighting constitutes a promising avenue for future work.
+
+::: {#fig-ch7-benchmark-forecast-example layout="[[30,30,30],[30]]"}
+![{{< acr CRC first_use=false >}}](../figures/chapter-7/fig_ch7_bench_forecast_example_crc_pt.svg)
+
+![{{< acr QR first_use=false >}}](../figures/chapter-7/fig_ch7_bench_forecast_example_qr_pt.svg)
+
+![{{< acr BNN first_use=false >}}](../figures/chapter-7/fig_ch7_bench_forecast_example_bnn_pt.svg)
+
+![Laplace](../figures/chapter-7/fig_ch7_bench_forecast_example_laplace_pt.svg)
+
+Day-ahead forecasts and 90% prediction intervals on {{< acr MLVS-PT first_use=false >}} for 4 December 2020, selected as the day on which {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} achieved its highest daily {{< acr CWE first_use=false >}}. All methods share the same {{< acr MLPGAM first_use=false >}} backbone and differ only in their uncertainty quantification strategy.
+:::
+
+@fig-ch7-benchmark-forecast-example illustrates the interval behaviour underlying the aggregate benchmark results on {{< acr MLVS-PT first_use=false >}}. All methods produce similar point forecasts, but differ substantially in how uncertainty is represented. {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}} maintain comparatively wide intervals throughout the day, achieving coverage primarily through interval width. Conversely, Laplace forecasting adapts interval width to changing uncertainty but produces intervals that are systematically too narrow, resulting in frequent exceedances and under-coverage.
+
+{{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} combines the strengths of both approaches. Like Laplace forecasting, it concentrates interval width during periods of higher uncertainty, particularly around the midday photovoltaic trough, while maintaining narrower intervals during more predictable periods. The subsequent conformal calibration step then adjusts the interval level to achieve reliable coverage. Consequently, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} attains the lowest daily {{< acr WS first_use=false >}} while maintaining coverage close to the nominal level.
+
+This example illustrates the mechanism behind the benchmark results. The learned scale identifies where uncertainty is concentrated, while horizon-wise conformal calibration determines how much uncertainty must be represented. Together, these components produce intervals that are both sharp and well calibrated, explaining the superior balance between coverage and interval width observed in @tbl-ch7-benchmark.
+
+Therefore benchmark results demonstrate that the proposed {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} framework achieves the most favourable balance between sharpness, coverage, and point accuracy. Unlike {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}}, it does not rely on excessively wide intervals to achieve coverage, and unlike Laplace forecasting, it does not sacrifice coverage in pursuit of sharpness. It is also the only method whose coverage remains statistically consistent with the nominal level on both datasets. Combined with the robustness and interpretability findings of Experiment 2, these results validate the combination of horizon-wise conformal calibration and adaptive uncertainty scaling as an effective framework for probabilistic net-load forecasting.
+
+## Conclusion {#sec-sec-chap7-conclusion}
+
+This chapter addressed **RQ3**, which asks how lightweight {{< acr DNN plural=true first_use=false >}} can produce well-calibrated probabilistic forecasts while maintaining competitive forecasting accuracy. To this end, it introduced {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}}, a framework that combines a lightweight additive forecasting architecture with horizon-wise conformal calibration and an adaptive uncertainty model.
+
+The results indicate that forecast reliability depends primarily on the calibration procedure rather than the forecasting architecture. Horizon-wise conformal calibration consistently improved interval quality by adapting interval width to varying uncertainty across the forecast horizon, while adaptive scaling further refined this by accounting for input-dependent uncertainty variations. In contrast, asymmetric calibration offered no practical benefit under the distribution shifts present in the data. Although {{< acr MLPGAM first_use=false >}} did not significantly improve point-forecasting accuracy relative to {{< acr MLPF first_use=false >}}, it provided a suitable foundation for the uncertainty quantification and interpretability mechanisms introduced in this chapter. Likewise, the feature gate improved robustness to irrelevant inputs through regularisation, while the model’s additive structure provided the principal interpretability benefit.
+
+The benchmark evaluation confirmed the framework’s effectiveness. Across both datasets, {{< acr MLPGAM first_use=false >}}-{{< acr CRC first_use=false >}} achieved the lowest mean {{< acr WS first_use=false >}} and was the only method whose coverage remained statistically consistent with the nominal level on both datasets. Unlike {{< acr QR first_use=false >}} and {{< acr BNN first_use=false >}}, which achieved coverage through substantially wider intervals, and unlike Laplace forecasting, which sacrificed coverage in pursuit of sharpness, the proposed framework consistently achieved a favourable balance between calibration, sharpness, and point accuracy.
+
+In answer to **RQ3**, the findings demonstrate that accurate and reliable probabilistic forecasts can be obtained from a lightweight {{< acr MLP first_use=false >}}-based architecture by separating forecast estimation from uncertainty estimation and calibrating the latter using horizon-wise conformal prediction. Within this framework, the calibration procedure is the principal source of reliability, while the forecasting model provides a computationally efficient foundation for uncertainty quantification. Because the two-stage training strategy calibrates the uncertainty model without altering the point forecast, the gains in coverage and interval quality are obtained without any loss of point accuracy. The results therefore provide no evidence of a trade-off between forecast accuracy and uncertainty quantification.
+
+Several limitations motivate future work. Seasonal distribution shifts were found to weaken the exchangeability assumption underpinning conformal prediction, the benefits of adaptive scaling were dataset dependent, and the evaluation was limited to two substations and a single forecasting target. In addition, while the additive structure provides meaningful branch-level interpretation, gate values were found to reflect local model sensitivity rather than global feature importance. For network operation, the most significant of these limitations is the restriction to a single forecasting target. Since operational decisions depend jointly on active power, reactive power, and voltage, @sec-chap-multi-target extends probabilistic forecasting to the multi-target setting.
