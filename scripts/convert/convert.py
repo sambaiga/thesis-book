@@ -354,7 +354,7 @@ def table(body: str, tok: Tokens, body_env: str = "") -> str:
         # The thesis scales this table to the text width: print it in a smaller type so that mean ± deviation cells do not break.
         block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n{\\footnotesize\n```\n:::\n\n' + block
                  + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n}\n```\n:::')
-    if "landscape" in body_env or width >= 10:
+    if "landscape" in body_env or (width >= 10 and pm):
         block = ('::: {.content-visible when-format="pdf"}\n```{=latex}\n\\begin{landscape}\n```\n:::\n\n' + block
                  + '\n\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\end{landscape}\n```\n:::')
     return block
