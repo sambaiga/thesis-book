@@ -71,11 +71,11 @@ Predictive uncertainty can be divided into two categories: 1) model (epistemic) 
 The common approaches for uncertainty estimation of {{< acr DNN first_use=false >}}-based forecasting include {{< acr BNN >}}, probabilistic {{< acr DNN first_use=false >}}, and {{< acr CP >}} as illustrated in @fig-uq-paradigms.
 
 ::: {#fig-uq-paradigms layout="[[30,30,30]]"}
-![Parametric](../figures/chapter-2/fig_uq_parametric.svg){#fig-uq-parametric}
+![Parametric](../figures/chapter-2/fig_uq_parametric.svg){#fig-sub-uq-parametric}
 
-![Quantile](../figures/chapter-2/fig_uq_quantile.svg){#fig-uq-quantile}
+![Quantile](../figures/chapter-2/fig_uq_quantile.svg){#fig-sub-uq-quantile}
 
-![Conformal](../figures/chapter-2/fig_uq_conformal.svg){#fig-uq-conformal}
+![Conformal](../figures/chapter-2/fig_uq_conformal.svg){#fig-sub-uq-conformal}
 
 Three uncertainty representations. (a) Parametric models learn $(\mu,\sigma)$ of an assumed density. (b) Quantile regression estimates predictive quantiles directly. (c) Conformal prediction uses $\hat{q}_{1-\alpha}$ to construct intervals with coverage of at least $1-\alpha$.
 :::
@@ -243,13 +243,13 @@ $$
 $$
 
 ::: {#fig-huber-loss layout="[[22,22,22,22]]"}
-![$\textcolor[HTML]{8D5DC5}{\kappa}=0$](../figures/chapter-6/huber_quantile_k0.svg){#fig-kappa0}
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0$](../figures/chapter-6/huber_quantile_k0.svg){#fig-sub-kappa0}
 
-![$\textcolor[HTML]{8D5DC5}{\kappa}=0.25$](../figures/chapter-6/huber_quantile_k025.svg){#fig-kappa-0-25}
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0.25$](../figures/chapter-6/huber_quantile_k025.svg){#fig-sub-kappa-0-25}
 
-![$\textcolor[HTML]{8D5DC5}{\kappa}=0.5$](../figures/chapter-6/huber_quantile_k05.svg){#fig-kappa-0-5}
+![$\textcolor[HTML]{8D5DC5}{\kappa}=0.5$](../figures/chapter-6/huber_quantile_k05.svg){#fig-sub-kappa-0-5}
 
-![$\textcolor[HTML]{8D5DC5}{\kappa}=1.0$](../figures/chapter-6/huber_quantile_k1.svg){#fig-kappa-1}
+![$\textcolor[HTML]{8D5DC5}{\kappa}=1.0$](../figures/chapter-6/huber_quantile_k1.svg){#fig-sub-kappa-1}
 
 Huber-pinball loss for different value of $\textcolor[HTML]{8D5DC5}{\kappa}$.
 :::
@@ -584,34 +584,34 @@ The {{< acr SPS-UK first_use=false >}}[@Borghini2021] dataset was used in the We
 
 {{< acr SPS-UK first_use=false >}} contains weather variables the solar irradiance in W m⁻² and instantaneous surface temperature (°C) for the six nearby weather stations extracted using MERRA-2^[https://github.com/emilylaiken/merradownload]. The weather data is sampled at a 60-minute resolution and spans between January 2015 and July 2020. It also includes PV surface temperature. We linearly interpolated the solar irradiance and temperature data to 30 minutes, matching the {{< acr PV first_use=false >}} and load demand resolution.
 
-@fig-net-load-pdf shows the net-load {{< acr PDF first_use=false >}} for the two datasets. For the {{< acr MLVS-PT first_use=false >}} in @fig-pt-kde the distribution exhibits a peak around 20 kW, with tails extending towards lower and higher values. Notably, the tails in 2020 and 2021 appear shorter compared to 2019. This suggests a trend towards higher and less variable power demand, likely due to shifts in consumer behaviour during the COVID-19 lockdowns in 2020 and 2021.
+@fig-net-load-pdf shows the net-load {{< acr PDF first_use=false >}} for the two datasets. For the {{< acr MLVS-PT first_use=false >}} in @fig-sub-pt-kde the distribution exhibits a peak around 20 kW, with tails extending towards lower and higher values. Notably, the tails in 2020 and 2021 appear shorter compared to 2019. This suggests a trend towards higher and less variable power demand, likely due to shifts in consumer behaviour during the COVID-19 lockdowns in 2020 and 2021.
 
 ::: {#fig-net-load-pdf layout="[[35,35]]"}
-![](../figures/chapter-3/PT_net_load_distribution_kde.svg){#fig-pt-kde}
+![](../figures/chapter-3/PT_net_load_distribution_kde.svg){#fig-sub-pt-kde}
 
-![](../figures/chapter-3/UK_net_load_distribution_kde.svg){#fig-uk-kde}
+![](../figures/chapter-3/UK_net_load_distribution_kde.svg){#fig-sub-uk-kde}
 
 The net-load PDF for the two MLVS-PT and SPS-UK datasets. (a) The net-load distribution for 2019-2021. (b) Net-load distribution for 2019-2021.
 :::
 
-In contrast, the {{< acr SPS-UK first_use=false >}} distribution in @fig-uk-kde peaks around 2 MW, indicating that this net-load value is the most frequent. The tails extending towards lower and higher net-load values suggest that the substation also experiences periods of lower and higher demand. However, these events are less frequent compared to the peak net-load.
+In contrast, the {{< acr SPS-UK first_use=false >}} distribution in @fig-sub-uk-kde peaks around 2 MW, indicating that this net-load value is the most frequent. The tails extending towards lower and higher net-load values suggest that the substation also experiences periods of lower and higher demand. However, these events are less frequent compared to the peak net-load.
 
-Interestingly, the hourly net-load profiles presented in @fig-net-load-duck-curve in both datasets (@fig-pt-duck and @fig-uk-duck) exhibit the classic “duck-curve” shape. This shape features a pronounced midday “belly” due to high solar generation coinciding with low demand, followed by a sharp evening rise when solar drops and demand increases.
+Interestingly, the hourly net-load profiles presented in @fig-net-load-duck-curve in both datasets (@fig-sub-pt-duck and @fig-sub-uk-duck) exhibit the classic “duck-curve” shape. This shape features a pronounced midday “belly” due to high solar generation coinciding with low demand, followed by a sharp evening rise when solar drops and demand increases.
 
 ::: {#fig-net-load-duck-curve layout="[[40,40]]"}
-![](../figures/chapter-3/PT_net_load_distribution_per_hour.svg){#fig-pt-duck}
+![](../figures/chapter-3/PT_net_load_distribution_per_hour.svg){#fig-sub-pt-duck}
 
-![](../figures/chapter-3/UK_net_load_distribution_per_hour.svg){#fig-uk-duck}
+![](../figures/chapter-3/UK_net_load_distribution_per_hour.svg){#fig-sub-uk-duck}
 
 The net-load duck-curve for the MLVS-PT and SPS-UK datasets. (a) The hour-net-load power. (b) The hour-net-load power.
 :::
 
-This further strengthens the connection between daylight hours and net-load consumption observed in @fig-net-load-heat-map. For instance, for {{< acr MLVS-PT first_use=false >}} the heatmap in @fig-pt-heatmap, the cooler colors (lower net-load) prevail during night and day (from 00 to 18 hours), while warmer colors (higher net-load) dominate during the evening between (from 18 to 238hours) confirming the general duck-curve behavior. The heatmap also reveals seasonal variations in net load. Considering {{< acr SPS-UK first_use=false >}} heatmap in @fig-uk-heatmap, we see a trend of higher net loads during the winter months, as indicated by the darker colors in the winter season rows. This suggests a potential correlation between colder weather and increased demand for heating, resulting in higher net loads at the substation during the winter months
+This further strengthens the connection between daylight hours and net-load consumption observed in @fig-net-load-heat-map. For instance, for {{< acr MLVS-PT first_use=false >}} the heatmap in @fig-sub-pt-heatmap, the cooler colors (lower net-load) prevail during night and day (from 00 to 18 hours), while warmer colors (higher net-load) dominate during the evening between (from 18 to 238hours) confirming the general duck-curve behavior. The heatmap also reveals seasonal variations in net load. Considering {{< acr SPS-UK first_use=false >}} heatmap in @fig-sub-uk-heatmap, we see a trend of higher net loads during the winter months, as indicated by the darker colors in the winter season rows. This suggests a potential correlation between colder weather and increased demand for heating, resulting in higher net loads at the substation during the winter months
 
 ::: {#fig-net-load-heat-map layout="[[75],[75]]"}
-![](../figures/chapter-3/PT_net_load_heatmap.svg){#fig-pt-heatmap}
+![](../figures/chapter-3/PT_net_load_heatmap.svg){#fig-sub-pt-heatmap}
 
-![](../figures/chapter-3/UK_net_load_heatmap.svg){#fig-uk-heatmap}
+![](../figures/chapter-3/UK_net_load_heatmap.svg){#fig-sub-uk-heatmap}
 
 Net-load heat maps illustrating the variation in net-load over time, with peaks and valleys corresponding to changes in power demand. (a) shows the net-load heat map for the MLVS-PT data from 2019 to 2021, while (b) presents the heat map for the SPS-UK data from 2018 to 2020.
 :::
@@ -657,11 +657,11 @@ Unlike the European networks, the dataset comprises 596 pole transformers, each 
 @fig-ch2-dss-us-hourly illustrates the behaviour of the most heavily loaded {{< acr DSS-US first_use=false >}} pole transformer. Because each transformer serves only a small number of customers, the aggregate demand is substantially less diversified than in the European records. Consequently, active power exhibits wider variability and transitions from import to approximately -12 kW export under high {{< acr DER first_use=false >}} penetration. Unlike {{< acr DSS-EU first_use=false >}}, reactive power is not determined solely by active power, reflecting measured customer reactive-power demand. Voltage remains within ANSI C84.1 limits across all scenarios, indicating that thermal loading, not voltage violations, drives network constraints.
 
 ::: {#fig-ch2-dss-us-hourly layout="[[30,30,30]]"}
-![Active power](../figures/chapter-6/fig_ch6_hourly_us_p.svg){#fig-ch2-hourly-us-p}
+![Active power](../figures/chapter-6/fig_ch6_hourly_us_p.svg){#fig-sub-ch2-hourly-us-p}
 
-![Reactive power](../figures/chapter-6/fig_ch6_hourly_us_q.svg){#fig-ch2-hourly-us-q}
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_us_q.svg){#fig-sub-ch2-hourly-us-q}
 
-![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_us_v.svg){#fig-ch2-hourly-us-v}
+![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_us_v.svg){#fig-sub-ch2-hourly-us-v}
 
 Diurnal behaviour of the three forecasting targets in {{< acr DSS-US first_use=false >}}, shown as the median and 10th-90th percentile range by time of day. Results are reported for the no-{{< acr DER first_use=false >}} baseline and the 60 % combined {{< acr EV first_use=false >}}-{{< acr PV first_use=false >}} scenario. The low aggregation level increases variability and broadens the uncertainty bands, while measured reactive-power demand introduces greater independence between active and reactive power than in {{< acr DSS-EU first_use=false >}}.
 :::
@@ -669,11 +669,11 @@ Diurnal behaviour of the three forecasting targets in {{< acr DSS-US first_use=f
 {{< acr DSS-EU first_use=false >}} is based on the four-feeder Hybrid European {{< acr MV first_use=false >}}–{{< acr LV first_use=false >}} network model [@Deakin2021], using the European low-voltage test feeder of [@Koirala2020] as the underlying topology. Demand and {{< acr PV first_use=false >}} generation are derived from AusNet data, while {{< acr EV first_use=false >}} charging profiles follow [@Fachrizal2021]. Penetration levels are varied across {{< acr PV first_use=false >}}-only, {{< acr EV first_use=false >}}-only, and combined {{< acr DER first_use=false >}} scenarios at $0$, 20 %, 40 %, 60 %, and 80 %. All loads operate at fixed power factor, and all {{< acr PV first_use=false >}} inverters employ unity-power-factor control. Consequently, reactive power largely follows active power, limiting the independence of the forecasting targets and motivating the inclusion of the more realistic {{< acr DSS-US first_use=false >}} and {{< acr DSS-UK first_use=false >}} datasets.
 
 ::: {#fig-ch2-dss-eu-hourly layout="[[30,30,30]]"}
-![Active power](../figures/chapter-6/fig_ch6_hourly_eu_p.svg){#fig-ch2-hourly-eu-p}
+![Active power](../figures/chapter-6/fig_ch6_hourly_eu_p.svg){#fig-sub-ch2-hourly-eu-p}
 
-![Reactive power](../figures/chapter-6/fig_ch6_hourly_eu_q.svg){#fig-ch2-hourly-eu-q}
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_eu_q.svg){#fig-sub-ch2-hourly-eu-q}
 
-![Busbar voltage](../figures/chapter-6/fig_ch6_hourly_eu_v.svg){#fig-ch2-hourly-eu-v}
+![Busbar voltage](../figures/chapter-6/fig_ch6_hourly_eu_v.svg){#fig-sub-ch2-hourly-eu-v}
 
 Diurnal behaviour of the three forecasting targets in {{< acr DSS-EU first_use=false >}}, shown as the median and 10th-90th percentile range by time of day. Results are reported for the no-{{< acr DER first_use=false >}} baseline and for the 60 % combined {{< acr EV first_use=false >}}-{{< acr PV first_use=false >}} scenario. The fixed-power-factor assumption keeps reactive power strongly coupled to active power, while voltage follows the transition between export-dominated and import-dominated operating conditions.
 :::
@@ -707,18 +707,18 @@ $$ {#eq-ch2-admd}
 
 where $N$ denotes the customer count. An {{< acr ADMD first_use=false >}} target of 0.8 kW is adopted to maintain near-compliance with EN 50160 prior to the addition of {{< acr DER plural=true first_use=false >}}.
 
-{{< acr PV first_use=false >}} generation is modelled using the PV-Watts formulation,^[<https://pvwatts.nrel.gov>] driven by measured irradiance and temperature data from {{< acr SPS-UK first_use=false >}} [@Borghini2021], yielding 1062 kW h kWp⁻¹ annually. [EV]{acronym-label="EV" acronym-form="singular+short"} charging profiles are reconstructed from recorded charging sessions, assuming a constant charging rate of 7.4 kW until the required session energy is delivered.
+{{< acr PV first_use=false >}} generation is modelled using the PV-Watts formulation,^[<https://pvwatts.nrel.gov>] driven by measured irradiance and temperature data from {{< acr SPS-UK first_use=false >}} [@Borghini2021], yielding 1062 kW h kWp⁻¹ annually. {{< acr EV first_use=false >}} charging profiles are reconstructed from recorded charging sessions, assuming a constant charging rate of 7.4 kW until the required session energy is delivered.
 
 Three modifications are introduced to improve the suitability of the published models for multi-target forecasting. First, customer reactive-power demand is decoupled from active-power demand by assigning independent power-factor profiles between 0.88 and 0.995 lagging. Second, {{< acr PV first_use=false >}} inverters implement a $Q(U)$ droop controller per EN 50549-1 [@CENELEC50549] and IEEE 1547 [@IEEE1547], with a reactive-power limit of $\pm0.33$ per unit inverter rating. Third, the 11 kV source voltage follows a demand-dependent profile bounded within ±2 % and subject to a 0.5 % tap-changer deadband [@Nousdilis2018].
 
 These modifications reduce the dependence between active power, reactive power, and voltage, yielding a more realistic and informative multi-target forecasting problem. Finally, {{< acr EV first_use=false >}} and {{< acr PV first_use=false >}} penetrations are varied independently over $\{0,20,40,60\}$ %, producing a total of 32 operating scenarios.
 
 ::: {#fig-ch2-dss-uk-hourly layout="[[30,30,30]]"}
-![Active power](../figures/chapter-6/fig_ch6_hourly_p.svg){#fig-ch2-hourly-p}
+![Active power](../figures/chapter-6/fig_ch6_hourly_p.svg){#fig-sub-ch2-hourly-p}
 
-![Reactive power](../figures/chapter-6/fig_ch6_hourly_q.svg){#fig-ch2-hourly-q}
+![Reactive power](../figures/chapter-6/fig_ch6_hourly_q.svg){#fig-sub-ch2-hourly-q}
 
-![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_v.svg){#fig-ch2-hourly-v}
+![Worst customer voltage](../figures/chapter-6/fig_ch6_hourly_v.svg){#fig-sub-ch2-hourly-v}
 
 Diurnal behaviour of the three forecasting targets in the weak {{< acr DSS-UK first_use=false >}} substation, shown as the median and 10th–90th percentile range by time of day. Results are reported for the no-{{< acr DER first_use=false >}} baseline and the 60 % combined {{< acr EV first_use=false >}}-{{< acr PV first_use=false >}} scenario. Reactive-power droop control and voltage-sensitive operation reduce the dependence between active power, reactive power, and voltage, producing a realistic multi-target forecasting problem.
 :::

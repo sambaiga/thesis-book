@@ -51,9 +51,9 @@ $$ {#eq-ch6-apparent-power}
 Transformer utilisation, therefore, depends on the combined behaviour of active and reactive rather than on either variable in isolation [@Embrechts1997; @Joe2014]. Consequently, forecasts with identical marginal distributions but different dependence structures may yield substantially different probabilities of exceeding the transformer rating [@Sklar1959]. This effect is illustrated in @fig-ch6-joint-constraint, where positive dependence between $\textcolor[HTML]{A6662D}{P}$ and $\textcolor[HTML]{A6662D}{Q}$ increases the probability of $\textcolor[HTML]{A6662D}{S_t}>\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}}$ despite unchanged marginals.
 
 ::: {#fig-ch6-joint-constraint layout="[[42,42]]"}
-![Independent margins](../figures/chapter-6/fig_ch6_constraint_independent.svg){#fig-ch6-constraint-independent}
+![Independent margins](../figures/chapter-6/fig_ch6_constraint_independent.svg){#fig-sub-ch6-constraint-independent}
 
-![The same margins, coupled](../figures/chapter-6/fig_ch6_constraint_joint.svg){#fig-ch6-constraint-joint}
+![The same margins, coupled](../figures/chapter-6/fig_ch6_constraint_joint.svg){#fig-sub-ch6-constraint-joint}
 
 A constraint on apparent power requires the joint distribution of {{< acr P first_use=false >}} and {{< acr Q first_use=false >}}. Both panels show identical marginal densities, with contours enclosing $50\%$ and $95\%$ of the joint probability. (a) Under independence, the contours align with the axes. (b) Under positive dependence, as when load and reactive demand rise together at a substation, the contours tilt towards the rating, and the probability of exceeding $\textcolor[HTML]{8D5DC5}{S^{\mathrm{rated}}}$ increases from $1.7\%$ to $3.9\%$ although the marginals are unchanged. The distributions are schematic and illustrate the argument rather than present empirical results.
 :::
@@ -67,17 +67,17 @@ $$ {#eq-ch6-hosting-capacity}
 Evaluating such probabilities requires the joint density in @eq-ch6-joint-density, since the relevant events involve dependent variables and cannot be reliably inferred from marginal forecasts alone [@Sklar1959; @Wilks2011].
 
 ::: {#fig-ch6-measured-joint layout="[[31,31,31],[31,31,31]]"}
-![EU, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_nodter.svg){#fig-ch6-joint-eu-nodter}
+![EU, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_nodter.svg){#fig-sub-ch6-joint-eu-nodter}
 
-![EU, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_ev.svg){#fig-ch6-joint-eu-ev}
+![EU, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_ev.svg){#fig-sub-ch6-joint-eu-ev}
 
-![EU, $60\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_pv.svg){#fig-ch6-joint-eu-pv}
+![EU, $60\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_eu_pv.svg){#fig-sub-ch6-joint-eu-pv}
 
-![US, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_nodter.svg){#fig-ch6-joint-us-nodter}
+![US, no {{< acr DER first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_nodter.svg){#fig-sub-ch6-joint-us-nodter}
 
-![US, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_ev.svg){#fig-ch6-joint-us-ev}
+![US, $60\,\%$ {{< acr EV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_ev.svg){#fig-sub-ch6-joint-us-ev}
 
-![US, $60\,\%$ {{< acr EV first_use=false >}} and $40\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_evpv.svg){#fig-ch6-joint-us-evpv}
+![US, $60\,\%$ {{< acr EV first_use=false >}} and $40\,\%$ {{< acr PV first_use=false >}}](../figures/chapter-6/fig_ch6_joint_us_evpv.svg){#fig-sub-ch6-joint-us-evpv}
 
 Recorded active and {{< acr Q first_use=false >}}, with the marginals on the axes and the apparent-power limit as an arc; points beyond it are marked. The upper row is a European secondary substation and the lower a North American pole transformer, each held fixed across its three scenarios. Charging load extends the existing positive relationship and loads the asset at peak demand, whereas generation reverses the sign of the correlation and loads it at peak export. The third panel of each row is the case that approaches the limit, which for the European substation is generation alone and for the pole transformer is the combination of both.
 :::
@@ -277,9 +277,9 @@ Unless otherwise stated, all experiments employ the rolling-origin backtesting p
 The simulated datasets cannot support the same configuration because they span only a single year. Consequently, @sec-chap6-exp-one employs a fixed four-month training window, followed by one-month validation and test windows, with the forecasting origin advanced by one month. This produces five evaluation folds for {{< acr DSS-EU first_use=false >}} and six folds for both {{< acr DSS-UK first_use=false >}} and {{< acr DSS-US first_use=false >}}. No calibration window is reserved for these datasets, so the validation window supplies the reference event rates and the copula template. The resulting data-partitioning schemes are illustrated in @fig-ch6-split-scheme.
 
 ::: {#fig-ch6-split-scheme layout="[[80],[80]]"}
-![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_mlvs_pt.svg){#fig-ch6-split-scheme-mlvs}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_mlvs_pt.svg){#fig-sub-ch6-split-scheme-mlvs}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_dss_us.svg){#fig-ch6-split-scheme-dss-us}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_split_scheme_dss_us.svg){#fig-sub-ch6-split-scheme-dss-us}
 
 Rolling-origin evaluation schemes for @sec-chap6-exp-one. (a) {{< acr MLVS-PT first_use=false >}}: ten monthly folds with expanding training windows and fixed validation, calibration, and test periods. (b) {{< acr DSS-US first_use=false >}}: six monthly folds with a fixed four-month training window, one-month validation period, and one-month test period ({{< acr DSS-UK first_use=false >}} identical; {{< acr DSS-EU first_use=false >}} five folds). Each row corresponds to a fold.
 :::
@@ -337,29 +337,29 @@ For {{< acr MLVS-PT first_use=false >}}, all four methods perform similarly over
 The pairwise significance patterns underlying these results are summarised in @fig-ch6-benchmark-significance.
 
 ::: {#fig-ch6-benchmark-significance layout="[[30,30,30],[30,30,30],[30,30,30],[30,30,30]]"}
-![{{< acr MLVS-PT first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_p.svg){#fig-ch6-benchmark-sig-mlvs-p}
+![{{< acr MLVS-PT first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_p.svg){#fig-sub-ch6-benchmark-sig-mlvs-p}
 
-![{{< acr MLVS-PT first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_q.svg){#fig-ch6-benchmark-sig-mlvs-q}
+![{{< acr MLVS-PT first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_q.svg){#fig-sub-ch6-benchmark-sig-mlvs-q}
 
-![{{< acr MLVS-PT first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_v.svg){#fig-ch6-benchmark-sig-mlvs-v}
+![{{< acr MLVS-PT first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_significance_crps_v.svg){#fig-sub-ch6-benchmark-sig-mlvs-v}
 
-![{{< acr DSS-EU first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_p.svg){#fig-ch6-benchmark-sig-dsseu-p}
+![{{< acr DSS-EU first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_p.svg){#fig-sub-ch6-benchmark-sig-dsseu-p}
 
-![{{< acr DSS-EU first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_q.svg){#fig-ch6-benchmark-sig-dsseu-q}
+![{{< acr DSS-EU first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_q.svg){#fig-sub-ch6-benchmark-sig-dsseu-q}
 
-![{{< acr DSS-EU first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_v.svg){#fig-ch6-benchmark-sig-dsseu-v}
+![{{< acr DSS-EU first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_significance_crps_v.svg){#fig-sub-ch6-benchmark-sig-dsseu-v}
 
-![{{< acr DSS-UK first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_p.svg){#fig-ch6-benchmark-sig-dssuk-p}
+![{{< acr DSS-UK first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_p.svg){#fig-sub-ch6-benchmark-sig-dssuk-p}
 
-![{{< acr DSS-UK first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_q.svg){#fig-ch6-benchmark-sig-dssuk-q}
+![{{< acr DSS-UK first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_q.svg){#fig-sub-ch6-benchmark-sig-dssuk-q}
 
-![{{< acr DSS-UK first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_v.svg){#fig-ch6-benchmark-sig-dssuk-v}
+![{{< acr DSS-UK first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_significance_crps_v.svg){#fig-sub-ch6-benchmark-sig-dssuk-v}
 
-![{{< acr DSS-US first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_p.svg){#fig-ch6-benchmark-sig-dssus-p}
+![{{< acr DSS-US first_use=false >}}, {{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_p.svg){#fig-sub-ch6-benchmark-sig-dssus-p}
 
-![{{< acr DSS-US first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_q.svg){#fig-ch6-benchmark-sig-dssus-q}
+![{{< acr DSS-US first_use=false >}}, {{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_q.svg){#fig-sub-ch6-benchmark-sig-dssus-q}
 
-![{{< acr DSS-US first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_v.svg){#fig-ch6-benchmark-sig-dssus-v}
+![{{< acr DSS-US first_use=false >}}, {{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_significance_crps_v.svg){#fig-sub-ch6-benchmark-sig-dssus-v}
 
 Pairwise {{< acr DM first_use=false >}} tests on fold-level {{< acr CRPS first_use=false >}} between benchmark methods, evaluated independently for each dataset and target. Light cells indicate statistically significant differences after Benjamini–Hochberg correction ($\textcolor[HTML]{8D5DC5}{\alpha}=0.05$), while dark cells denote pairs that cannot be distinguished.
 :::
@@ -476,32 +476,32 @@ The benchmark results presented in @tbl-ch6-benchmark and @tbl-ch6-benchmark-dss
 ```
 :::
 
-No method consistently attains nominal joint coverage, with the exception of {{< acr QR first_use=false >}} on {{< acr DSS-EU first_use=false >}} and {{< acr DSS-UK first_use=false >}} (@tbl-ch6-benchmark-joint and @fig-ch6-joint-coverage). On {{< acr MLVS-PT first_use=false >}}, {{< acr QR first_use=false >}} achieves the highest joint coverage (0.808), although this largely results from conservative marginal intervals rather than improved calibration.
+No method consistently attains nominal joint coverage, with the exception of {{< acr QR first_use=false >}} on {{< acr DSS-EU first_use=false >}} and {{< acr DSS-UK first_use=false >}} (@tbl-ch6-benchmark-joint and @fig-sub-ch6-joint-coverage). On {{< acr MLVS-PT first_use=false >}}, {{< acr QR first_use=false >}} achieves the highest joint coverage (0.808), although this largely results from conservative marginal intervals rather than improved calibration.
 
 A similar pattern is observed on the simulated datasets, where {{< acr QR first_use=false >}} attains the highest joint coverage through substantial marginal over-coverage. In contrast, the lower joint coverage of {{< acr FPQR first_use=false >}}, {{< acr BNN first_use=false >}}, and Laplace forecasting can be traced to under-coverage in one or more target variables, particularly {{< acr V first_use=false >}} for {{< acr FPQR first_use=false >}} and {{< acr BNN first_use=false >}}, and {{< acr Q first_use=false >}} for Laplace forecasting.
 
 ::: {#fig-ch6-benchmark-joint-datasets layout="[[31,31,31]]"}
-![Joint coverage](../figures/chapter-6/fig_ch6_fixed_joint_coverage.svg){#fig-ch6-joint-coverage}
+![Joint coverage](../figures/chapter-6/fig_ch6_fixed_joint_coverage.svg){#fig-sub-ch6-joint-coverage}
 
-![{{< acr EnS first_use=false >}} relative to {{< acr QR first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_energy_relative.svg){#fig-ch6-joint-energy}
+![{{< acr EnS first_use=false >}} relative to {{< acr QR first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_energy_relative.svg){#fig-sub-ch6-joint-energy}
 
-![{{< acr BSS first_use=false >}}, thermal overload](../figures/chapter-6/fig_ch6_fixed_brier_skill.svg){#fig-ch6-joint-brier}
+![{{< acr BSS first_use=false >}}, thermal overload](../figures/chapter-6/fig_ch6_fixed_brier_skill.svg){#fig-sub-ch6-joint-brier}
 
 Joint probabilistic performance across datasets. (a) Exact joint coverage of {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}}, with the nominal 90% level shown by the dashed line. (b) {{< acr EnS first_use=false >}} relative to {{< acr QR first_use=false >}} (values below one indicate improvement). (c) {{< acr BSS first_use=false >}} for predicting thermal overload events (positive values indicate improvement over the base-rate forecast).
 :::
 
-The discrepancy between marginal and joint coverage is expected, as simultaneously covering {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} requires all three intervals to be correct for the same forecast instance. Consistent with the benchmark results, Laplace forecasting achieves the lowest {{< acr EnS first_use=false >}} on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-UK first_use=false >}}, with statistically significant improvements over {{< acr FPQR first_use=false >}} on the latter two datasets, whereas {{< acr FPQR first_use=false >}} attains the lowest {{< acr EnS first_use=false >}} on {{< acr DSS-US first_use=false >}}. For transformer-overload forecasting, {{< acr BSS first_use=false >}} is positive on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-US first_use=false >}} for all methods, while on {{< acr DSS-UK first_use=false >}} only Laplace forecasting achieves a marginally positive skill score (@fig-ch6-joint-energy and @fig-ch6-joint-brier).
+The discrepancy between marginal and joint coverage is expected, as simultaneously covering {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} requires all three intervals to be correct for the same forecast instance. Consistent with the benchmark results, Laplace forecasting achieves the lowest {{< acr EnS first_use=false >}} on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-UK first_use=false >}}, with statistically significant improvements over {{< acr FPQR first_use=false >}} on the latter two datasets, whereas {{< acr FPQR first_use=false >}} attains the lowest {{< acr EnS first_use=false >}} on {{< acr DSS-US first_use=false >}}. For transformer-overload forecasting, {{< acr BSS first_use=false >}} is positive on {{< acr MLVS-PT first_use=false >}}, {{< acr DSS-EU first_use=false >}}, and {{< acr DSS-US first_use=false >}} for all methods, while on {{< acr DSS-UK first_use=false >}} only Laplace forecasting achieves a marginally positive skill score (@fig-sub-ch6-joint-energy and @fig-sub-ch6-joint-brier).
 
 These results indicate that marginal calibration metrics alone provide an incomplete assessment of operational forecast quality, particularly when decisions depend on multiple interdependent network variables and their joint behaviour.
 
 ::: {#fig-ch6-benchmark-fold-coverage layout="[[48,48],[48,48]]"}
-![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_fold_coverage.svg){#fig-ch6-fold-coverage-mlvs}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_fold_coverage.svg){#fig-sub-ch6-fold-coverage-mlvs}
 
-![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_fold_coverage.svg){#fig-ch6-fold-coverage-dsseu}
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_fold_coverage.svg){#fig-sub-ch6-fold-coverage-dsseu}
 
-![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_fold_coverage.svg){#fig-ch6-fold-coverage-dssuk}
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_fold_coverage.svg){#fig-sub-ch6-fold-coverage-dssuk}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_fold_coverage.svg){#fig-ch6-fold-coverage-dssus}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_fold_coverage.svg){#fig-sub-ch6-fold-coverage-dssus}
 
 Exact joint coverage per fold (columns, labelled by the start of each fold’s test window) and method (rows), per record. The colour is centred on the nominal 90%: orange below it, white at it, teal above it.
 :::
@@ -511,29 +511,29 @@ The aggregate metrics conceal substantial temporal variation in joint calibratio
 To examine whether the limited joint coverage arises from unmodelled dependence, {{< acr DCOR first_use=false >}} is computed between {{< acr P first_use=false >}}, {{< acr Q first_use=false >}}, and {{< acr V first_use=false >}} and between their forecast errors as depicted in @fig-ch6-benchmark-correlation. As all benchmark methods construct predictive intervals independently for each target, residual dependence in the errors represents joint behaviour that is not captured by the predictive distributions.
 
 ::: {#fig-ch6-benchmark-correlation layout="[[75],[75],[75],[75]]"}
-![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_correlation.svg){#fig-ch6-correlation-mlvs}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_correlation.svg){#fig-sub-ch6-correlation-mlvs}
 
-![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_correlation.svg){#fig-ch6-correlation-dsseu}
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_correlation.svg){#fig-sub-ch6-correlation-dsseu}
 
-![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_correlation.svg){#fig-ch6-correlation-dssuk}
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_correlation.svg){#fig-sub-ch6-correlation-dssuk}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_correlation.svg){#fig-ch6-correlation-dssus}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_correlation.svg){#fig-sub-ch6-correlation-dssus}
 
 Distance correlation between observed variables and forecast errors. Residual error dependence indicates joint behaviour not captured by independently modelled predictive intervals.
 :::
 
-On {{< acr MLVS-PT first_use=false >}} (@fig-ch6-correlation-mlvs) the errors are only weakly dependent: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} value falls from $0.30$ observed to between $0.05$ ({{< acr BNN first_use=false >}}) and $0.19$ ({{< acr FPQR first_use=false >}}), and no pair exceeds $0.27$, so treating the targets as independent costs little there.
+On {{< acr MLVS-PT first_use=false >}} (@fig-sub-ch6-correlation-mlvs) the errors are only weakly dependent: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} value falls from $0.30$ observed to between $0.05$ ({{< acr BNN first_use=false >}}) and $0.19$ ({{< acr FPQR first_use=false >}}), and no pair exceeds $0.27$, so treating the targets as independent costs little there.
 
-On {{< acr DSS-EU first_use=false >}} and {{< acr DSS-US first_use=false >}} (@fig-ch6-correlation-dsseu and @fig-ch6-correlation-dssus) the errors keep almost all of the observed dependence ({{< acr P first_use=false >}}-{{< acr V first_use=false >}} $0.96$ to $0.98$ against $0.99$, and $0.60$ to $0.66$ against $0.75$), because {{< acr V first_use=false >}} follows {{< acr P first_use=false >}} and {{< acr Q first_use=false >}} through the power flow and an error in one propagates to the other. {{< acr DSS-UK first_use=false >}} (@fig-ch6-correlation-dssuk) lies between: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} dependence of the errors ($0.12$ to $0.29$) is well below the observed $0.53$, while the {{< acr Q first_use=false >}}-{{< acr V first_use=false >}} dependence ($0.32$ to $0.59$) matches or exceeds the observed $0.33$. Independent marginals are therefore a reasonable approximation on the measured record but discard substantial dependence on the simulated feeders, where {{< acr V first_use=false >}} is set by the power flow.
+On {{< acr DSS-EU first_use=false >}} and {{< acr DSS-US first_use=false >}} (@fig-sub-ch6-correlation-dsseu and @fig-sub-ch6-correlation-dssus) the errors keep almost all of the observed dependence ({{< acr P first_use=false >}}-{{< acr V first_use=false >}} $0.96$ to $0.98$ against $0.99$, and $0.60$ to $0.66$ against $0.75$), because {{< acr V first_use=false >}} follows {{< acr P first_use=false >}} and {{< acr Q first_use=false >}} through the power flow and an error in one propagates to the other. {{< acr DSS-UK first_use=false >}} (@fig-sub-ch6-correlation-dssuk) lies between: the {{< acr P first_use=false >}}-{{< acr V first_use=false >}} dependence of the errors ($0.12$ to $0.29$) is well below the observed $0.53$, while the {{< acr Q first_use=false >}}-{{< acr V first_use=false >}} dependence ($0.32$ to $0.59$) matches or exceeds the observed $0.33$. Independent marginals are therefore a reasonable approximation on the measured record but discard substantial dependence on the simulated feeders, where {{< acr V first_use=false >}} is set by the power flow.
 
 ::: {#fig-ch6-benchmark-clouds layout="[[75],[75],[75],[75]]"}
-![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_clouds_pv.svg){#fig-ch6-clouds-mlvs}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_mlvs_clouds_pv.svg){#fig-sub-ch6-clouds-mlvs}
 
-![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_clouds_pv.svg){#fig-ch6-clouds-dsseu}
+![{{< acr DSS-EU first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dsseu_clouds_pv.svg){#fig-sub-ch6-clouds-dsseu}
 
-![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_clouds_pv.svg){#fig-ch6-clouds-dssuk}
+![{{< acr DSS-UK first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssuk_clouds_pv.svg){#fig-sub-ch6-clouds-dssuk}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_clouds_pv.svg){#fig-ch6-clouds-dssus}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_fixed_dssus_clouds_pv.svg){#fig-sub-ch6-clouds-dssus}
 
 Illustrative joint distributions of {{< acr P first_use=false >}} and {{< acr V first_use=false >}} for a representative forecast window. Ellipse orientation indicates dependence and ellipse size indicates forecast uncertainty.
 :::
@@ -574,9 +574,9 @@ Laplace forecasting is retained in the {{< acr MCS first_use=false >}} for eleve
 Quantities that combine multiple targets or forecast horizons, such as apparent power, sustained overloads, or voltage during high-load periods, require joint scenarios. @fig-ch6-copula illustrates two ways of constructing them from {{< acr FPQR first_use=false >}} marginals. Both approaches use identical marginal values at each lead time and differ only in their dependence structure. Independent draws connect values at random, whereas the Schaake shuffle orders them according to the ranks of recent observed days (@eq-ch6-schaake), preserving the temporal persistence observed in historical load profiles.
 
 ::: {#fig-ch6-copula layout="[[45,45]]"}
-![Independent draws](../figures/chapter-6/fig_ch6_copula_fpqr_p_independent.svg){#fig-ch6-copula-independent}
+![Independent draws](../figures/chapter-6/fig_ch6_copula_fpqr_p_independent.svg){#fig-sub-ch6-copula-independent}
 
-![Schaake shuffle](../figures/chapter-6/fig_ch6_copula_fpqr_p_schaake.svg){#fig-ch6-copula-schaake}
+![Schaake shuffle](../figures/chapter-6/fig_ch6_copula_fpqr_p_schaake.svg){#fig-sub-ch6-copula-schaake}
 
 Four joint scenarios of {{< acr P first_use=false >}} drawn from {{< acr FPQR first_use=false >}}’s marginal distributions on {{< acr MLVS-PT first_use=false >}}, 12 September 2021, over its 90% interval. Both panels use the same values in each half-hour; the Schaake shuffle orders them by the ranks of recent observed days.
 :::
@@ -621,38 +621,38 @@ To assess the robustness of the forecasting framework under evolving network con
 The penetration analysis reveals a clear asymmetry between the forecasting impacts of distributed generation and load electrification. Across all target variables, increasing {{< acr EV first_use=false >}} penetration produces a substantially greater deterioration in forecasting performance than increasing {{< acr PV first_use=false >}} penetration. This behaviour is consistently observed across deterministic and probabilistic evaluation metrics, including {{< acr NRMSE first_use=false >}}, {{< acr NMPI first_use=false >}}, {{< acr PICP first_use=false >}}, and {{< acr WS first_use=false >}}, shown in @fig-ch6-penetration-nrmse and @fig-ch6-penetration-probabilistic.
 
 ::: {#fig-ch6-penetration-nrmse layout="[[30,30,30]]"}
-![{{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_p_nrmse.svg){#fig-penetration-nrmse-p}
+![{{< acr P first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_p_nrmse.svg){#fig-sub-penetration-nrmse-p}
 
-![{{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_q_nrmse.svg){#fig-penetration-nrmse-q}
+![{{< acr Q first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_q_nrmse.svg){#fig-sub-penetration-nrmse-q}
 
-![{{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_v_nrmse.svg){#fig-penetration-nrmse-v}
+![{{< acr V first_use=false >}}](../figures/chapter-6/fig_ch6_penetration_v_nrmse.svg){#fig-sub-penetration-nrmse-v}
 
 {{< acr NRMSE first_use=false >}} against {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration, {{< acr DSS-EU first_use=false >}}, for (a) {{< acr P first_use=false >}}, (b) {{< acr Q first_use=false >}}, and (c) {{< acr V first_use=false >}}. Each curve varies one axis with the other fixed at 0%.
 :::
 
-The effect of increasing {{< acr DER first_use=false >}} penetration on deterministic forecasting performance is shown in @fig-ch6-penetration-nrmse. A clear asymmetry is observed between {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} adoption, with forecasting accuracy exhibiting substantially greater sensitivity to increasing {{< acr EV first_use=false >}} penetration across all target variables. For {{< acr P first_use=false >}} (@fig-penetration-nrmse-p), {{< acr NRMSE first_use=false >}} increases sharply up to 20% penetration for both technologies. Beyond this point, the effect of {{< acr PV first_use=false >}} penetration largely stabilises, whereas the error associated with {{< acr EV first_use=false >}} penetration continues to grow, reaching approximately twice the no-{{< acr DER first_use=false >}} baseline at 80% penetration. A more pronounced divergence is evident for {{< acr Q first_use=false >}} (@fig-penetration-nrmse-q), where {{< acr PV first_use=false >}} penetration has negligible effect while {{< acr EV first_use=false >}} penetration increases {{< acr NRMSE first_use=false >}} by approximately sixfold.
+The effect of increasing {{< acr DER first_use=false >}} penetration on deterministic forecasting performance is shown in @fig-ch6-penetration-nrmse. A clear asymmetry is observed between {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} adoption, with forecasting accuracy exhibiting substantially greater sensitivity to increasing {{< acr EV first_use=false >}} penetration across all target variables. For {{< acr P first_use=false >}} (@fig-sub-penetration-nrmse-p), {{< acr NRMSE first_use=false >}} increases sharply up to 20% penetration for both technologies. Beyond this point, the effect of {{< acr PV first_use=false >}} penetration largely stabilises, whereas the error associated with {{< acr EV first_use=false >}} penetration continues to grow, reaching approximately twice the no-{{< acr DER first_use=false >}} baseline at 80% penetration. A more pronounced divergence is evident for {{< acr Q first_use=false >}} (@fig-sub-penetration-nrmse-q), where {{< acr PV first_use=false >}} penetration has negligible effect while {{< acr EV first_use=false >}} penetration increases {{< acr NRMSE first_use=false >}} by approximately sixfold.
 
 ::: {#fig-ch6-penetration-probabilistic layout="[[30,30,30],[30,30,30],[30,30]]"}
-![{{< acr NMPI first_use=false >}} - $\textcolor[HTML]{A6662D}{P}$](../figures/chapter-6/fig_ch6_penetration_p_nmpi.svg){#fig-penetration-nmpi-p}
+![{{< acr NMPI first_use=false >}} - $\textcolor[HTML]{A6662D}{P}$](../figures/chapter-6/fig_ch6_penetration_p_nmpi.svg){#fig-sub-penetration-nmpi-p}
 
-![{{< acr NMPI first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_nmpi.svg){#fig-penetration-nmpi-q}
+![{{< acr NMPI first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_nmpi.svg){#fig-sub-penetration-nmpi-q}
 
-![{{< acr NMPI first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_nmpi.svg){#fig-penetration-nmpi-v}
+![{{< acr NMPI first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_nmpi.svg){#fig-sub-penetration-nmpi-v}
 
-![{{< acr PICP first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_pic.svg){#fig-penetration-picp-q}
+![{{< acr PICP first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_pic.svg){#fig-sub-penetration-picp-q}
 
-![{{< acr PICP first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_pic.svg){#fig-penetration-picp-v}
+![{{< acr PICP first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_pic.svg){#fig-sub-penetration-picp-v}
 
-![{{< acr WS first_use=false >}} - P](../figures/chapter-6/fig_ch6_penetration_p_ws.svg){#fig-penetration-ws-p}
+![{{< acr WS first_use=false >}} - P](../figures/chapter-6/fig_ch6_penetration_p_ws.svg){#fig-sub-penetration-ws-p}
 
-![{{< acr WS first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_ws.svg){#fig-penetration-ws-q}
+![{{< acr WS first_use=false >}} - Q](../figures/chapter-6/fig_ch6_penetration_q_ws.svg){#fig-sub-penetration-ws-q}
 
-![{{< acr WS first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_ws.svg){#fig-penetration-ws-v}
+![{{< acr WS first_use=false >}} - V](../figures/chapter-6/fig_ch6_penetration_v_ws.svg){#fig-sub-penetration-ws-v}
 
 Impact of {{< acr PV first_use=false >}} and {{< acr EV first_use=false >}} penetration on probabilistic forecasting performance in {{< acr DSS-EU first_use=false >}}. Rows correspond to {{< acr NMPI first_use=false >}}, {{< acr PICP first_use=false >}}, and {{< acr WS first_use=false >}}, while columns correspond to $\textcolor[HTML]{A6662D}{P}$ , $\textcolor[HTML]{A6662D}{Q}$, and $\textcolor[HTML]{A6662D}{V}$. Each curve varies one penetration axis while the other is fixed at 0%.
 :::
 
-{{< acr V first_use=false >}} forecasting (@fig-penetration-nrmse-v) exhibits a similar pattern. Increasing {{< acr PV first_use=false >}} penetration produces only minor changes in forecast accuracy, whereas increasing {{< acr EV first_use=false >}} penetration leads to a consistent deterioration across the full penetration range. This behaviour is consistent with the characteristics of {{< acr LV first_use=false >}} distribution networks discussed in @sec-sec-chap6-multi-target-formulation, where {{< acr V first_use=false >}} is strongly influenced by feeder loading conditions that are directly affected by {{< acr EV first_use=false >}} charging demand. In contrast, {{< acr PV first_use=false >}} generation primarily offsets local demand and therefore introduces comparatively smaller changes to the {{< acr V first_use=false >}} profiles being forecast. Overall, these results indicate that electrification-driven load growth introduces substantially greater forecasting complexity than the distributed generation scenarios considered, with the strongest effects observed for {{< acr Q first_use=false >}} and {{< acr V first_use=false >}}.
+{{< acr V first_use=false >}} forecasting (@fig-sub-penetration-nrmse-v) exhibits a similar pattern. Increasing {{< acr PV first_use=false >}} penetration produces only minor changes in forecast accuracy, whereas increasing {{< acr EV first_use=false >}} penetration leads to a consistent deterioration across the full penetration range. This behaviour is consistent with the characteristics of {{< acr LV first_use=false >}} distribution networks discussed in @sec-sec-chap6-multi-target-formulation, where {{< acr V first_use=false >}} is strongly influenced by feeder loading conditions that are directly affected by {{< acr EV first_use=false >}} charging demand. In contrast, {{< acr PV first_use=false >}} generation primarily offsets local demand and therefore introduces comparatively smaller changes to the {{< acr V first_use=false >}} profiles being forecast. Overall, these results indicate that electrification-driven load growth introduces substantially greater forecasting complexity than the distributed generation scenarios considered, with the strongest effects observed for {{< acr Q first_use=false >}} and {{< acr V first_use=false >}}.
 
 The deterioration in deterministic forecasting performance observed in @fig-ch6-penetration-nrmse is also evident in the probabilistic results shown in @fig-ch6-penetration-probabilistic. As {{< acr DER first_use=false >}} penetration increases, {{< acr NMPI first_use=false >}} widens across all targets, indicating greater predictive uncertainty. Consistent with the {{< acr NRMSE first_use=false >}} results, this effect is substantially more pronounced under {{< acr EV first_use=false >}} penetration than under {{< acr PV first_use=false >}} penetration. Although {{< acr PICP first_use=false >}} generally improves with penetration, particularly for {{< acr P first_use=false >}} and {{< acr V first_use=false >}}, these gains are achieved primarily through wider prediction intervals, illustrating the trade-off between calibration and sharpness. This trade-off is reflected in the {{< acr WS first_use=false >}} results. While higher penetration levels improve coverage, the associated increase in interval width leads to poorer {{< acr WS first_use=false >}}, especially under {{< acr EV first_use=false >}} penetration, indicating that the loss of sharpness outweighs the gains in calibration.
 
@@ -665,11 +665,11 @@ This experiment evaluates whether differences between probabilistic forecast rep
 Event probabilities are estimated from 200 joint scenarios generated by each forecasting head. For {{< acr FPQR first_use=false >}}, {{< acr QR first_use=false >}}, and Laplace forecasting, scenarios are constructed using Schaake-coupled draws, while the {{< acr BNN first_use=false >}} is evaluated using its native scenario paths. The thermal limit of each network is fixed at the 98th percentile of apparent power under the corresponding zero-{{< acr DER first_use=false >}} scenario, ensuring that event frequency increases naturally with penetration level. Three event types are considered: instantaneous overloads, sustained overloads lasting at least two hours, and customer-voltage violations on {{< acr DSS-UK first_use=false >}}.
 
 ::: {#fig-ch6-decision-event-rate layout="[[31,31,31]]"}
-![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_weak.svg){#fig-ch6-decision-rate-weak}
+![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_weak.svg){#fig-sub-ch6-decision-rate-weak}
 
-![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_stiff.svg){#fig-ch6-decision-rate-stiff}
+![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_event_rate_dssuk_stiff.svg){#fig-sub-ch6-decision-rate-stiff}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_event_rate_dssus.svg){#fig-ch6-decision-rate-us}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_event_rate_dssus.svg){#fig-sub-ch6-decision-rate-us}
 
 Frequency of sustained overload events across the {{< acr PV first_use=false >}}- and {{< acr EV first_use=false >}}-penetration grid. An event is defined as at least two hours above the network’s pre-{{< acr DER first_use=false >}} thermal limit.
 :::
@@ -738,11 +738,11 @@ Consistent with the findings of @sec-subsec-ch6-copula, the dependence induced b
 The benefit of dependence modelling is not uniform across networks. As shown in @fig-ch6-decision-copula, the largest improvements occur when overloads are frequent but not certain, particularly under high-{{< acr PV first_use=false >}} scenarios on {{< acr DSS-US first_use=false >}}. Conversely, the copula can degrade performance for rare events, where recent observations contain few examples from which realistic trajectories can be reconstructed.
 
 ::: {#fig-ch6-decision-copula layout="[[31,31,31]]"}
-![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_copula_dssuk_weak.svg){#fig-ch6-decision-copula-weak}
+![{{< acr DSS-UK first_use=false >}} weak](../figures/chapter-6/fig_ch6_decision_copula_dssuk_weak.svg){#fig-sub-ch6-decision-copula-weak}
 
-![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_copula_dssuk_stiff.svg){#fig-ch6-decision-copula-stiff}
+![{{< acr DSS-UK first_use=false >}} stiff](../figures/chapter-6/fig_ch6_decision_copula_dssuk_stiff.svg){#fig-sub-ch6-decision-copula-stiff}
 
-![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_copula_dssus.svg){#fig-ch6-decision-copula-us}
+![{{< acr DSS-US first_use=false >}}](../figures/chapter-6/fig_ch6_decision_copula_dssus.svg){#fig-sub-ch6-decision-copula-us}
 
 Median change in {{< acr BS first_use=false >}} when independent draws are replaced by Schaake-coupled draws across penetration scenarios. Negative values indicate improved event forecasts from dependence modelling.
 :::
@@ -754,9 +754,9 @@ Even with the copula, sustained overloads on {{< acr DSS-UK first_use=false >}} 
 The preceding results establish forecast quality in terms of probability accuracy. The practical significance of these probabilities, however, depends on whether they improve operational decisions. This is evaluated through the {{< acr REV first_use=false >}}. @fig-ch6-decision-value evaluates the same event probabilities through the {{< acr REV first_use=false >}} of the warnings they trigger. For the single-step overload event, all forecasting heads provide substantial operational value across a wide range of cost-loss ratios. The highest value is achieved by Laplace forecasting on {{< acr DSS-UK first_use=false >}} and by {{< acr FPQR first_use=false >}} on {{< acr DSS-US first_use=false >}}, consistent with their strong performance on marginal event probabilities.
 
 ::: {#fig-ch6-decision-value layout="[[48,48]]"}
-![Single-step 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_step.svg){#fig-ch6-decision-value-step}
+![Single-step 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_step.svg){#fig-sub-ch6-decision-value-step}
 
-![Sustained 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_day.svg){#fig-ch6-decision-value-day}
+![Sustained 1.0$\times$ overload](../figures/chapter-6/fig_ch6_decision_value_overload_1x_day.svg){#fig-sub-ch6-decision-value-day}
 
 {{< acr REV first_use=false >}} of each head’s warnings in its primary form against the cost-loss ratio, averaged over the scored scenario-folds of all networks. Positive values mean that acting on the forecast saves cost relative to the better of always and never acting.
 :::

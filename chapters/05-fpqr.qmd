@@ -87,11 +87,11 @@ $$ {#eq-optimal-grid}
 The implications are particularly relevant to net-load forecasting, where the shape of the conditional distribution varies substantially throughout the day. During nighttime periods, when {{< acr PV first_use=false >}} generation is absent, net-load behaviour typically concentrates around a single operating regime, producing a narrow, nearly symmetric distribution. During daylight hours, however, uncertainty in {{< acr PV first_use=false >}} generation can lead to multimodal behaviour corresponding to substantially different operating conditions under clear-sky and overcast weather patterns. In such situations, the regions of greatest distributional complexity are unlikely to coincide with a predefined uniform quantile grid.
 
 ::: {#fig-fpqr-shape layout="[[31,31,31]]"}
-![A day of forecasts](../figures/chapter-5/fig_fpqr_day_fan.svg){#fig-fpqr-day}
+![A day of forecasts](../figures/chapter-5/fig_fpqr_day_fan.svg){#fig-sub-fpqr-day}
 
-![Night](../figures/chapter-5/fig_fpqr_recon_night.svg){#fig-fpqr-night}
+![Night](../figures/chapter-5/fig_fpqr_recon_night.svg){#fig-sub-fpqr-night}
 
-![Midday](../figures/chapter-5/fig_fpqr_recon_midday.svg){#fig-fpqr-midday}
+![Midday](../figures/chapter-5/fig_fpqr_recon_midday.svg){#fig-sub-fpqr-midday}
 
 Limitations of fixed quantile grids for net-load forecasting. (a) Predictive distributions represented by $N=9$ quantile trajectories over one day. (b) Uniform and adaptive quantile placement perform similarly for a narrow unimodal distribution. (c) Adaptive placement reconstructs a broader bimodal distribution more accurately.
 :::
@@ -113,9 +113,9 @@ Building upon this idea, {{< acr FPQR first_use=false >}} [@yang2019fully] exten
 Although these developments represent significant progress in adaptive quantile regression, both were formulated for single-step prediction [@dabney18a; @yang2019fully] and therefore do not directly address the additional challenges associated with multi-horizon probabilistic forecasting. In multi-step forecasting, both the location and shape of the predictive distribution may vary substantially across lead times, making the efficient allocation of quantile fractions particularly important. Addressing this limitation motivates the extension of {{< acr FPQR first_use=false >}} proposed in this chapter.
 
 ::: {#fig-fpqv layout="[[20,25]]"}
-![FPN](../figures/chapter-6/FPN.svg){#fig-fpn}
+![FPN](../figures/chapter-6/FPN.svg){#fig-sub-fpn}
 
-![QVN](../figures/chapter-6/QVN-2.svg){#fig-qvn}
+![QVN](../figures/chapter-6/QVN-2.svg){#fig-sub-qvn}
 
 Components of the proposed {{< acr FPQR first_use=false >}}. (a) illustrates the {{< acr FPN first_use=false >}}, which generates adaptive quantile fractions. (b) illustrates the {{< acr QVN first_use=false >}}, which estimates the corresponding quantile values.
 :::
@@ -147,9 +147,9 @@ The following subsection describes the {{< acr FPN first_use=false >}}, which ge
 The {{< acr FPN first_use=false >}} generates quantile fractions that satisfy the ordering constraints in @eq-fraction-constraints. Rather than relying on a predefined quantile grid, as illustrated in @fig-mlpfqr, the {{< acr FPN first_use=false >}} learns where to evaluate the quantile function, allowing the discretised predictive distribution to adapt to the characteristics of the underlying conditional distribution.
 
 ::: {#fig-mlpfqr layout="[[25,25]]"}
-![{{< acr QR first_use=false >}}](../figures/chapter-6/MLPQR.svg){#fig-mlpfq}
+![{{< acr QR first_use=false >}}](../figures/chapter-6/MLPQR.svg){#fig-sub-mlpfq}
 
-![{{< acr FPQR first_use=false >}}](../figures/chapter-6/MLPFQR.svg){#fig-mlpfpqr}
+![{{< acr FPQR first_use=false >}}](../figures/chapter-6/MLPFQR.svg){#fig-sub-mlpfpqr}
 
 {{< acr QR first_use=false >}} and {{< acr FPQR first_use=false >}}. The forecasting backbone produces the feature representation $\textcolor[HTML]{107591}{\phi}(\textcolor[HTML]{A6662D}{hf})$. (a) illustrates conventional {{< acr QR first_use=false >}}, where quantile fractions are fixed, and only quantile values are learned. (b) illustrates the proposed {{< acr FPQR first_use=false >}}, where the {{< acr FPN first_use=false >}} and {{< acr QVN first_use=false >}} jointly learn both quantile fractions and quantile values.
 :::
@@ -178,7 +178,7 @@ $$
 \textcolor[HTML]{107591}{\mathrm{csumSoftmax}}(\textcolor[HTML]{A6662D}{\mathbf{x}}) = \sum_{k=1}^{i} \textcolor[HTML]{107591}{\mathrm{Softmax}}(\textcolor[HTML]{A6662D}{x_k}),
 $$ {#eq-csumsoftmax}
 
-which guarantees a monotonic sequence of ordered interval boundaries satisfying the requirements of @eq-fraction-constraints. The resulting architecture is illustrated in @fig-fpn.
+which guarantees a monotonic sequence of ordered interval boundaries satisfying the requirements of @eq-fraction-constraints. The resulting architecture is illustrated in @fig-sub-fpn.
 
 The choice of Softmax normalisation follows directly from the imposed constraints. The {{< acr FPN first_use=false >}} must transform unconstrained network outputs into interval widths that remain non-negative while collectively summing to unity. Among all feasible interval allocations, the maximum-entropy solution introduces the fewest assumptions. Specifically, maximising
 
@@ -503,11 +503,11 @@ In addition, when compared to the two baselines, the {{< acr FPSe2Q first_use=fa
 To further understand the obtained results, @fig-results-uncerta illustrates the net-load forecasts obtained by each model for a particular sequence of 48 hours and the respective uncertainty intervals.
 
 ::: {#fig-results-uncerta layout="[[45,45],[45]]"}
-![SSM](../figures/chapter-6/LinearHMM_confidence-1.svg){#fig-ssm-confidence}
+![SSM](../figures/chapter-6/LinearHMM_confidence-1.svg){#fig-sub-ssm-confidence}
 
-![GRU-Gauss](../figures/chapter-6/GRUGauss_confidence-1-1.svg){#fig-gauss-confidence}
+![GRU-Gauss](../figures/chapter-6/GRUGauss_confidence-1-1.svg){#fig-sub-gauss-confidence}
 
-![{{< acr FPSe2Q first_use=false >}}-GRU](../figures/chapter-6/GRUEncoder_confidence-1.svg){#fig-unet-confidence-2}
+![{{< acr FPSe2Q first_use=false >}}-GRU](../figures/chapter-6/GRUEncoder_confidence-1.svg){#fig-sub-unet-confidence-2}
 
 Illustration of the net-load forecast obtained by the different models for 48 hours.
 :::
@@ -544,22 +544,22 @@ The obtained results for experiment two are summarized in @tbl-real-time, where 
 The real-time results are very close to those obtained with only historical data, suggesting that real-time implementation is feasible. Still, we observe a 10% improvement in forecasting accuracies and predictive uncertainty metrics when historical radiation is used.
 
 ::: {#fig-real-time layout="[[36,35],[35,35],[35,35]]"}
-![D1: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_ghi_8.svg){#fig-ghi-good-day}
+![D1: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_ghi_8.svg){#fig-sub-ghi-good-day}
 
-![D2: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_ghi_9.svg){#fig-ghi-bad-day}
+![D2: Forecat vs Historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_ghi_9.svg){#fig-sub-ghi-bad-day}
 
-![D1: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_forecast_8-1.svg){#fig-forecast-day1}
+![D1: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_best_day_forecast_8-1.svg){#fig-sub-forecast-day1}
 
-![D2: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_forecasted_9-1.svg){#fig-forecat-day2}
+![D2: Net-load forecast with forecasted Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_forecasted_9-1.svg){#fig-sub-forecat-day2}
 
-![D1: Net-load forecast with historical Gh](../figures/chapter-6/real_time_MLPEncoder_best_day_historical_8-1-1.svg){#fig-historical-day-1}
+![D1: Net-load forecast with historical Gh](../figures/chapter-6/real_time_MLPEncoder_best_day_historical_8-1-1.svg){#fig-sub-historical-day-1}
 
-![D2: Net-load forecast with historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_historical_9-1.svg){#fig-historical-day-2}
+![D2: Net-load forecast with historical Ghi](../figures/chapter-6/real_time_MLPEncoder_bad_day_historical_9-1.svg){#fig-sub-historical-day-2}
 
 Real-time experiment results obtained for one day with almost perfect radiation forecast (D1) and another day with poor radiation forecasts (D2).
 :::
 
-To further understand the effects of the solar radiation predictions in the net-load forecasts and how these effects are reflected in the uncertainty estimates, @fig-real-time depicts the results for two days with very different performances. As it can be observed, the performance of the real-time forecasts on the second day (@fig-forecat-day2) are inferior (0.2 NRMSE), which is very likely to have happened due to the considerable deviation between the forecasted and the actual solar irradiation (@fig-ghi-bad-day).
+To further understand the effects of the solar radiation predictions in the net-load forecasts and how these effects are reflected in the uncertainty estimates, @fig-real-time depicts the results for two days with very different performances. As it can be observed, the performance of the real-time forecasts on the second day (@fig-sub-forecat-day2) are inferior (0.2 NRMSE), which is very likely to have happened due to the considerable deviation between the forecasted and the actual solar irradiation (@fig-sub-ghi-bad-day).
 
 ### Experiment 3: MLPQF Benchmark {#sec-sec-mlpfq-exp-setup}
 
@@ -660,9 +660,9 @@ The learned fractions depart from their uniform initialisation. On {{< acr MLVS-
 @fig-fpqr-intermediate examines whether the day-to-day component reflects weather conditions. On {{< acr SPS-UK first_use=false >}}, the correlation between the midday fractions and the daily mean irradiance is 0.84, but both quantities follow the seasonal trend of the January to June test period. After removing this trend, the correlation falls to 0.34, and on {{< acr MLVS-PT first_use=false >}} it falls from 0.22 to 0.14. Evidence of weather-driven adaptation is therefore weak. A likely contributing factor is the entropy regulariser in @eq-entropy, which penalises departures from uniformity; the learned grid’s entropy, 2.263, is close to the uniform maximum of 2.303. As these diagnostics are based on a single training run per dataset, they should be regarded as indicative.
 
 ::: {#fig-fpqr-intermediate layout="[[47,47]]"}
-![Lead-time versus day-to-day variation](../figures/chapter-5/fig_fpqr_tau_dispersion.svg){#fig-fpqr-dispersion}
+![Lead-time versus day-to-day variation](../figures/chapter-5/fig_fpqr_tau_dispersion.svg){#fig-sub-fpqr-dispersion}
 
-![Association with irradiance](../figures/chapter-5/fig_fpqr_tau_confound.svg){#fig-fpqr-confound}
+![Association with irradiance](../figures/chapter-5/fig_fpqr_tau_confound.svg){#fig-sub-fpqr-confound}
 
 Learned quantile fractions of {{< acr MLPQF first_use=false >}} over 92 test forecasts on {{< acr MLVS-PT first_use=false >}} and 152 on {{< acr SPS-UK first_use=false >}}. (a) Ratio of the dispersion of each fraction across lead times to its dispersion across forecast days. (b) Correlation between the midday fractions and daily mean irradiance before and after removing the seasonal trend.
 :::

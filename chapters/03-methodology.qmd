@@ -60,16 +60,16 @@ The {{< acr MAPE >}} and {{< acr SMAPE >}} are used to calculate the average per
 In addition to considering forecasting accuracy, it is crucial to account for forecast bias when evaluating a forecasting model. An effective way to assess forecast bias is to analyse the forecasting model’s residuals, which show the disparity between actual values and the forecasted net load. Consistent positive or negative residuals indicate a systematic tendency of the model to overestimate or underestimate the dependent variable, respectively. Conversely, small residuals randomly distributed around zero signify a well-performing model that accurately predicts the target variable.
 
 ::: {#fig-scores layout="[[30,30,30]]"}
-![](../figures/chapter-2/residual_sample_.svg){#fig-residual-plot}
+![](../figures/chapter-2/residual_sample_.svg){#fig-sub-residual-plot}
 
 ![](../figures/chapter-2/QQplot_sample_.svg){#fig-ghi}
 
-![](../figures/chapter-2/NBIAS_with_valley_and_peaks.svg){#fig-nbias-residuals}
+![](../figures/chapter-2/NBIAS_with_valley_and_peaks.svg){#fig-sub-nbias-residuals}
 
 A plot used to assess if forecasting residuals follow a normal distribution
 :::
 
-Along with analyzing the forecasting residuals, metrics, such as {{< acr NBIAS >}}, can quantify forecast bias [@chu2017net]. This metric stays between -1 and 1 for each observation, with 0 indicating no bias. However, when summed across all observations, the forecast is perceived as biased towards over-forecasting if the total {{< acr NBIAS first_use=false >}} exceeds 2, indicating a substantial cumulative over-forecasting bias. Likewise, the forecast is considered biased towards under-forecasting if the total {{< acr NBIAS first_use=false >}} falls below -2, indicating a substantial cumulative under-forecasting bias. Thus, while individual normalized biases are within -1 and 1, their total sum can provide insight into the overall forecasting bias compared to thresholds 2 or -2. @fig-nbias-residuals shows a strong linear relationship between {{< acr NBIAS first_use=false >}} and forecasting residuals, demonstrating the metric’s effectiveness in quantifying forecast bias.
+Along with analyzing the forecasting residuals, metrics, such as {{< acr NBIAS >}}, can quantify forecast bias [@chu2017net]. This metric stays between -1 and 1 for each observation, with 0 indicating no bias. However, when summed across all observations, the forecast is perceived as biased towards over-forecasting if the total {{< acr NBIAS first_use=false >}} exceeds 2, indicating a substantial cumulative over-forecasting bias. Likewise, the forecast is considered biased towards under-forecasting if the total {{< acr NBIAS first_use=false >}} falls below -2, indicating a substantial cumulative under-forecasting bias. Thus, while individual normalized biases are within -1 and 1, their total sum can provide insight into the overall forecasting bias compared to thresholds 2 or -2. @fig-sub-nbias-residuals shows a strong linear relationship between {{< acr NBIAS first_use=false >}} and forecasting residuals, demonstrating the metric’s effectiveness in quantifying forecast bias.
 
 ### Statistical Testing {#sec-sec-statistical-test}
 
@@ -96,9 +96,9 @@ In machine learning, splitting data into training and test sets to assess model 
 The back-testing cross-validation approach trains the model on the entire historical dataset with a fixed-size window that grows as we move forward in the time series. At each step, the model is tested on a fixed future window corresponding to the periods immediately after the training set ends. This ensures that the model never sees future data during training, preserving temporal order [@Cerqueira2020; @Hansika2022].
 
 ::: {#fig-backtesting layout="[[45,45]]"}
-![Expanding](../figures/chapter-2/backtesting_figure.svg){#fig-uk-pv-gencorr}
+![Expanding](../figures/chapter-2/backtesting_figure.svg){#fig-sub-uk-pv-gencorr}
 
-![Rolling](../figures/chapter-2/backtesting_figurerolling.svg){#fig-epvd-pv-gencorr}
+![Rolling](../figures/chapter-2/backtesting_figurerolling.svg){#fig-sub-epvd-pv-gencorr}
 
 Different types of back-testing schemes.
 :::
@@ -171,16 +171,16 @@ To achieve this objective, we conduct three sets of experiments. The first inves
 
 We begin by assessing the suitability of the metrics introduced in @sec-ss-metrics for evaluating net-load forecasting, focusing on critical aspects such as peak demands and very low net-load close to zero. In this case, we train a CatBoost model using best practices on the {{< acr MLVS-PT first_use=false >}} dataset. The following performance metrics are considered for evaluation: {{< acr MAPE first_use=false >}}, {{< acr SMAPE first_use=false >}}, {{< acr NRMSE first_use=false >}}, {{< acr MAE first_use=false >}}
 
-Our findings show that {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}}, as illustrated in @fig-mae and @fig-nrmse, consistently penalise errors in both peak and duck-curve cases. These metrics efficiently and reliably indicate forecast accuracy across scenarios. In contrast, the {{< acr MAPE first_use=false >}} metrics are biased toward situations where net-load approaches zero, particularly in duck-curve scenarios. This bias makes them less effective in quantifying forecast errors during peak demand periods, when net-load values naturally reach higher levels.
+Our findings show that {{< acr MAE first_use=false >}} and {{< acr NRMSE first_use=false >}}, as illustrated in @fig-sub-mae and @fig-sub-nrmse, consistently penalise errors in both peak and duck-curve cases. These metrics efficiently and reliably indicate forecast accuracy across scenarios. In contrast, the {{< acr MAPE first_use=false >}} metrics are biased toward situations where net-load approaches zero, particularly in duck-curve scenarios. This bias makes them less effective in quantifying forecast errors during peak demand periods, when net-load values naturally reach higher levels.
 
 ::: {#fig-peaks-valley layout="[[45,45],[45,45]]"}
-![{{< acr MAE first_use=false >}}](../figures/chapter-3/PT_mae_with_valley_and_peaks.svg){#fig-mae}
+![{{< acr MAE first_use=false >}}](../figures/chapter-3/PT_mae_with_valley_and_peaks.svg){#fig-sub-mae}
 
-![{{< acr NRMSE first_use=false >}}](../figures/chapter-3/PT_nrmse_with_valley_and_peaks.svg){#fig-nrmse}
+![{{< acr NRMSE first_use=false >}}](../figures/chapter-3/PT_nrmse_with_valley_and_peaks.svg){#fig-sub-nrmse}
 
-![{{< acr MAPE first_use=false >}}](../figures/chapter-3/PT_mape_with_valley_and_peaks.svg){#fig-mape}
+![{{< acr MAPE first_use=false >}}](../figures/chapter-3/PT_mape_with_valley_and_peaks.svg){#fig-sub-mape}
 
-![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/PT_smape_with_valley_and_peaks.svg){#fig-smape}
+![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/PT_smape_with_valley_and_peaks.svg){#fig-sub-smape}
 
 Metric comparison of two forecasting scenarios: peak demands and highest generation on the MLVS-PT dataset.
 :::
@@ -217,14 +217,14 @@ The results in @tbl-baseline-results-table show a consistent trend among the met
 
 Crucially, the results in @tbl-baseline-results-table show only overall averages, which can mask significant seasonal variation. To better understand how different metrics rank models across seasons, we conducted a granular seasonal analysis. This in-depth examination sought to reveal patterns and trends that overall averages might obscure, as illustrated in @fig-scores-season.
 
-The results in @fig-mae-score show that all models consistently achieved their lowest {{< acr MAE first_use=false >}} scores in summer and autumn, while exhibiting higher scores during winter and spring. Interestingly, this trend contrasts with the {{< acr MAPE first_use=false >}} and {{< acr SMAPE first_use=false >}} results, as shown in @fig-smape-score and @fig-mape-score. For {{< acr MAPE first_use=false >}} (ref @fig-mape-score), the lowest scores occurred in autumn and winter, while the highest occurred in summer and spring.
+The results in @fig-sub-mae-score show that all models consistently achieved their lowest {{< acr MAE first_use=false >}} scores in summer and autumn, while exhibiting higher scores during winter and spring. Interestingly, this trend contrasts with the {{< acr MAPE first_use=false >}} and {{< acr SMAPE first_use=false >}} results, as shown in @fig-sub-smape-score and @fig-sub-mape-score. For {{< acr MAPE first_use=false >}} (ref @fig-sub-mape-score), the lowest scores occurred in autumn and winter, while the highest occurred in summer and spring.
 
 ::: {#fig-scores-season layout="[[30,30,30]]"}
-![{{< acr MAE first_use=false >}}](../figures/chapter-3/Season_MAE.svg){#fig-mae-score}
+![{{< acr MAE first_use=false >}}](../figures/chapter-3/Season_MAE.svg){#fig-sub-mae-score}
 
-![{{< acr MAPE first_use=false >}}](../figures/chapter-3/Season_MAPE.svg){#fig-mape-score}
+![{{< acr MAPE first_use=false >}}](../figures/chapter-3/Season_MAPE.svg){#fig-sub-mape-score}
 
-![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/Season_SMAPE.svg){#fig-smape-score}
+![{{< acr SMAPE first_use=false >}}](../figures/chapter-3/Season_SMAPE.svg){#fig-sub-smape-score}
 
 Forecasting results across seasons of the year. This figure depicts the seasonal variation of forecasting performance, revealing how different metrics capture seasonal patterns with varying strengths and weaknesses.
 :::
@@ -235,11 +235,11 @@ These findings emphasise the importance of accounting for seasonal variation whe
 
 Finally, while net-load forecasting performance metrics rank methods efficiently, they don’t reveal whether those differences are statistically significant. To address this limitation, we used the {{< acr DM first_use=false >}} statistical tests with the $\textcolor[HTML]{107591}{\mathcal{L}}1$ norm (absolute error) as presented in @sec-sec-statistical-test.
 
-We present the results of this analysis as a heatmap in @fig-dm-expanding, which illustrates the range of obtained $p$-values. White cells indicate statistically significant differences (lower p-values), with the model on the x-axis performing better than the model on the y-axis.
+We present the results of this analysis as a heatmap in @fig-sub-dm-expanding, which illustrates the range of obtained $p$-values. White cells indicate statistically significant differences (lower p-values), with the model on the x-axis performing better than the model on the y-axis.
 
-![Diebold-Mariano test of equal predictive accuracy on the {{< acr MLVS-PT first_use=false >}} dataset, using the absolute-error loss differential. Each cell reports the $p$-value for the null hypothesis that the model on the horizontal axis and the model on the vertical axis forecast equally well; lighter cells indicate smaller $p$-values, so a light cell means the horizontal-axis model is significantly better than the vertical-axis model. The diagonal is undefined. Note that the matrix is not symmetric in interpretation: a light cell at $(i,j)$ and a dark cell at $(j,i)$ together indicate that model $i$ dominates model $j$.](../figures/chapter-3/DM_test_model.svg){#fig-dm-expanding width="50%"}
+![Diebold-Mariano test of equal predictive accuracy on the {{< acr MLVS-PT first_use=false >}} dataset, using the absolute-error loss differential. Each cell reports the $p$-value for the null hypothesis that the model on the horizontal axis and the model on the vertical axis forecast equally well; lighter cells indicate smaller $p$-values, so a light cell means the horizontal-axis model is significantly better than the vertical-axis model. The diagonal is undefined. Note that the matrix is not symmetric in interpretation: a light cell at $(i,j)$ and a dark cell at $(j,i)$ together indicate that model $i$ dominates model $j$.](../figures/chapter-3/DM_test_model.svg){#fig-sub-dm-expanding width="50%"}
 
-The analysis in @fig-dm-expanding shows that the {{< acr DNN first_use=false >}}-based models outperform all other benchmark models. Furthermore, the results show that conventional machine learning models, including RF, CAT, and LREG, statistically outperform the statistical models. These results emphasise the potential of {{< acr DNN first_use=false >}}-based and machine-learning approaches to enhance net-load forecasting. They also emphasise the importance of considering statistical significance when evaluating forecasting methods. While performance metrics offer initial insights, statistical tests provide a rigorous assessment of whether observed differences are due to chance or reflect genuine superiority.
+The analysis in @fig-sub-dm-expanding shows that the {{< acr DNN first_use=false >}}-based models outperform all other benchmark models. Furthermore, the results show that conventional machine learning models, including RF, CAT, and LREG, statistically outperform the statistical models. These results emphasise the potential of {{< acr DNN first_use=false >}}-based and machine-learning approaches to enhance net-load forecasting. They also emphasise the importance of considering statistical significance when evaluating forecasting methods. While performance metrics offer initial insights, statistical tests provide a rigorous assessment of whether observed differences are due to chance or reflect genuine superiority.
 
 ### Data Splitting: Backtesting vs. Standard Train-Test Split
 
@@ -248,9 +248,9 @@ This experiment compares different data partitioning techniques for net-load for
 Similarly, in the rolling window strategy, we use a fixed 12-month window. This approach differs from the expanding window strategy, as the window size remains constant throughout the analysis. For the train-test split technique, we first train the models on data from June 2018 to October 2020. The models are then tested in two separate windows: Train-test 1, which spans from November 2020 to April 2021, and Train-test 2, which spans from May 2021 to October 2021.
 
 ::: {#fig-data-spiliting layout="[[45,45]]"}
-![](../figures/chapter-3/D-type_MAE.svg){#fig-train-test-mae}
+![](../figures/chapter-3/D-type_MAE.svg){#fig-sub-train-test-mae}
 
-![](../figures/chapter-3/D-type_SMAPE.svg){#fig-train-test-smape}
+![](../figures/chapter-3/D-type_SMAPE.svg){#fig-sub-train-test-smape}
 
 Forecasting results with different data splitting methods. (a) MAE score for different data splitting methods. (b) SMAPE score for different data splitting methods.
 :::
@@ -280,32 +280,32 @@ The proposed framework evaluates candidate variables using an ensemble of releva
 The meteorological-variable rankings are summarised in @fig-pt-net-load-corr-pps and @fig-uk-net-load-corr-pps.
 
 ::: {#fig-pt-net-load-corr-pps layout="[[95],[95],[95]]"}
-![p-corr](../figures/chapter-3/PT_net_load_corr_meter.svg){#fig-pt-net-load-corr}
+![p-corr](../figures/chapter-3/PT_net_load_corr_meter.svg){#fig-sub-pt-net-load-corr}
 
-![$\xi$-corr](../figures/chapter-3/PT_net_load_xicor_meter.svg){#fig-pt-net-load-xi}
+![$\xi$-corr](../figures/chapter-3/PT_net_load_xicor_meter.svg){#fig-sub-pt-net-load-xi}
 
-![pps](../figures/chapter-3/PT_net_load_ppscore_meter.svg){#fig-pt-net-load-pps}
+![pps](../figures/chapter-3/PT_net_load_ppscore_meter.svg){#fig-sub-pt-net-load-pps}
 
 Pearson correlation coefficient (p-corr), $\xi$ correlation coefficient ($\xi$-corr), and predictive power score (*ppscore*) for various meteorological variables related to net load in the MLVS-PT dataset.
 :::
 
 ::: {#fig-uk-net-load-corr-pps layout="[[45,45],[45,45]]"}
-![p-corr](../figures/chapter-3/UK_net_load_corr_meter.svg){#fig-uk-net-load-corr}
+![p-corr](../figures/chapter-3/UK_net_load_corr_meter.svg){#fig-sub-uk-net-load-corr}
 
-![$\xi$-corr](../figures/chapter-3/UK_net_load_xicor_meter.svg){#fig-uk-net-load-xi}
+![$\xi$-corr](../figures/chapter-3/UK_net_load_xicor_meter.svg){#fig-sub-uk-net-load-xi}
 
-![$\xi$-corr](../figures/chapter-3/UK_pv_xicor_meter.svg){#fig-uk-pv-xi}
+![$\xi$-corr](../figures/chapter-3/UK_pv_xicor_meter.svg){#fig-sub-uk-pv-xi}
 
-![pps](../figures/chapter-3/UK_net_load_ppscore_meter.svg){#fig-uk-net-load-pps}
+![pps](../figures/chapter-3/UK_net_load_ppscore_meter.svg){#fig-sub-uk-net-load-pps}
 
 Pearson correlation coefficient (p-corr), $\xi$ correlation coefficient ($\xi$-corr), and predictive power score (pps) for various meteorological variables relative to net load in the SPS-UK dataset.
 :::
 
-revealing strong negative correlations (around -0.7) between net-load and solar radiation variables ({{< acr Ghi first_use=false >}}, {{< acr Egbh >}}, and {{< acr Dni >}}) in the {{< acr MLVS-PT first_use=false >}} dataset and {{< acr Ghi first_use=false >}} in the {{< acr SPS-UK first_use=false >}} dataset. These findings indicate that higher solar radiation levels are linked to lower net-loads. This phenomenon likely reflects increased {{< acr PV first_use=false >}} power generation offsetting grid load demand. This finding aligns with the observed positive correlation between {{< acr Ghi first_use=false >}} and {{< acr PV first_use=false >}} generation (0.9) in @fig-uk-pv-xi, highlighting the close association between solar radiation and {{< acr PV first_use=false >}} output.
+revealing strong negative correlations (around -0.7) between net-load and solar radiation variables ({{< acr Ghi first_use=false >}}, {{< acr Egbh >}}, and {{< acr Dni >}}) in the {{< acr MLVS-PT first_use=false >}} dataset and {{< acr Ghi first_use=false >}} in the {{< acr SPS-UK first_use=false >}} dataset. These findings indicate that higher solar radiation levels are linked to lower net-loads. This phenomenon likely reflects increased {{< acr PV first_use=false >}} power generation offsetting grid load demand. This finding aligns with the observed positive correlation between {{< acr Ghi first_use=false >}} and {{< acr PV first_use=false >}} generation (0.9) in @fig-sub-uk-pv-xi, highlighting the close association between solar radiation and {{< acr PV first_use=false >}} output.
 
-The $\xi$-correlation coefficient ($\xi$-corr) provides further insights. @fig-pt-net-load-xi and @fig-uk-net-load-xi show strong $\xi$-corr values (around 0.6) between solar radiation variables (particularly {{< acr Ghi first_use=false >}}, {{< acr Egbh first_use=false >}}, and {{< acr Dni first_use=false >}}) and net-load, indicating a potential functional relationship. This suggests a more complex interplay between these variables than a simple linear correlation.
+The $\xi$-correlation coefficient ($\xi$-corr) provides further insights. @fig-sub-pt-net-load-xi and @fig-sub-uk-net-load-xi show strong $\xi$-corr values (around 0.6) between solar radiation variables (particularly {{< acr Ghi first_use=false >}}, {{< acr Egbh first_use=false >}}, and {{< acr Dni first_use=false >}}) and net-load, indicating a potential functional relationship. This suggests a more complex interplay between these variables than a simple linear correlation.
 
-In contrast, {{< acr Temp first_use=false >}} exhibits moderate correlation and lower $\xi$-correlation values with net load, suggesting a weaker relationship (@fig-pt-net-load-corr, @fig-uk-net-load-corr, @fig-pt-net-load-xi and @fig-uk-net-load-xi). This finding is further supported by the predictive power scores (pps) in @fig-pt-net-load-pps and @fig-uk-net-load-pps. Solar radiation variables, particularly {{< acr Ghi first_use=false >}} and {{< acr Egbh first_use=false >}}, have higher pps (around 0.2) than temperature. This indicates a stronger influence of solar radiation on net-load prediction.
+In contrast, {{< acr Temp first_use=false >}} exhibits moderate correlation and lower $\xi$-correlation values with net load, suggesting a weaker relationship (@fig-sub-pt-net-load-corr, @fig-sub-uk-net-load-corr, @fig-sub-pt-net-load-xi and @fig-sub-uk-net-load-xi). This finding is further supported by the predictive power scores (pps) in @fig-sub-pt-net-load-pps and @fig-sub-uk-net-load-pps. Solar radiation variables, particularly {{< acr Ghi first_use=false >}} and {{< acr Egbh first_use=false >}}, have higher pps (around 0.2) than temperature. This indicates a stronger influence of solar radiation on net-load prediction.
 
 The observed pps values remain generally low (below or equal to 0.2). This suggests that individual solar radiation variables, in isolation, lack strong predictive power for net-load. This is likely because human behaviour patterns also influence net-load.
 
@@ -314,36 +314,36 @@ The observed pps values remain generally low (below or equal to 0.2). This sugge
 We analyse how these features relate to net-load. Specifically, we extract the following calendar features: HOUR, DAY OF WEEK (DAY), DAY OF MONTH (DAYMTH), WEEKDAY, WEEKEND, SATURDAY, SUNDAY, WEEK, DAYOFEAR (DAYEAR), YEAR, MONTH, Season, and Session. Session is a variable that is 1 during the day and 0 at night.
 
 ::: {#fig-net-load-corr-pps-time layout="[[45,45],[45,45]]"}
-![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_time.svg){#fig-pt-net-load-corr-time}
+![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_time.svg){#fig-sub-pt-net-load-corr-time}
 
-![{{< acr MLVS-PT first_use=false >}} pps](../figures/chapter-3/PT_net_load_ppscore_time.svg){#fig-pt-net-load-pps-time}
+![{{< acr MLVS-PT first_use=false >}} pps](../figures/chapter-3/PT_net_load_ppscore_time.svg){#fig-sub-pt-net-load-pps-time}
 
-![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_time.svg){#fig-uk-net-load-corr-time}
+![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_time.svg){#fig-sub-uk-net-load-corr-time}
 
-![{{< acr SPS-UK first_use=false >}} pps](../figures/chapter-3/UK_net_load_ppscore_time.svg){#fig-uk-net-load-pps-time}
+![{{< acr SPS-UK first_use=false >}} pps](../figures/chapter-3/UK_net_load_ppscore_time.svg){#fig-sub-uk-net-load-pps-time}
 
 Correlation coefficients (corr) and predictive power scores ( extitppscore) of different calendar features. (a) MLVS-PT Net-Load correlation (b) MLVS-PT Net-Load predictive power scores. (c) SPS-UK Net-Load correlation (d) SPS-UK Net-Load predictive power scores.
 :::
 
-As shown in @fig-net-load-corr-pps-time, the HOUR of the day is the most influential calendar variable based on *ppscore*s (@fig-pt-net-load-pps-time and @fig-uk-net-load-pps-time), highlighting the importance of accounting for time-of-day variation in net load forecasting. This variable has a strong *ppscore* of 0.3 on the {{< acr MLVS-PT first_use=false >}} dataset, indicating a significant influence on predicting net load despite a weaker correlation coefficient shown in @fig-pt-net-load-corr-time. This suggests that although the linear relationship is weak, changes in the hour of the day are still associated with noticeable changes in net load. Similarly, on {{< acr SPS-UK first_use=false >}}, the hour of the day has a correlation of 0.3 and a *ppscore* of 0.2, indicating a strong influence of the hour on net-load. Although the correlation is not perfect, the *ppscore* suggests that the hour is valuable for predicting net-load variations.
+As shown in @fig-net-load-corr-pps-time, the HOUR of the day is the most influential calendar variable based on *ppscore*s (@fig-sub-pt-net-load-pps-time and @fig-sub-uk-net-load-pps-time), highlighting the importance of accounting for time-of-day variation in net load forecasting. This variable has a strong *ppscore* of 0.3 on the {{< acr MLVS-PT first_use=false >}} dataset, indicating a significant influence on predicting net load despite a weaker correlation coefficient shown in @fig-sub-pt-net-load-corr-time. This suggests that although the linear relationship is weak, changes in the hour of the day are still associated with noticeable changes in net load. Similarly, on {{< acr SPS-UK first_use=false >}}, the hour of the day has a correlation of 0.3 and a *ppscore* of 0.2, indicating a strong influence of the hour on net-load. Although the correlation is not perfect, the *ppscore* suggests that the hour is valuable for predicting net-load variations.
 
 We also observe that session has a moderate influence in the {{< acr MLVS-PT first_use=false >}} dataset but minimal predictive power in the {{< acr SPS-UK first_use=false >}} dataset, suggesting potential context-dependent relationships. Specifically, we observe a correlation of 0.5 and a *ppscore* below 0.1 on {{< acr MLVS-PT first_use=false >}}, implying a moderate influence on net-load. While net-load differs clearly between day and night, the predictive power based solely on the session is limited.
 
 ::: {#fig-net-load-corr-fourier layout="[[95],[95]]"}
-![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_fourier_time.svg){#fig-pt-net-load-corr-time-fourier}
+![{{< acr MLVS-PT first_use=false >}} corr](../figures/chapter-3/PT_net_load_correlation_fourier_time.svg){#fig-sub-pt-net-load-corr-time-fourier}
 
-![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_fourier_time.svg){#fig-uk-net-load-corr-time-fourier}
+![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_fourier_time.svg){#fig-sub-uk-net-load-corr-time-fourier}
 
 Correlation coefficients (corr) transformed calender features. (a) MLVS-PT Net-Load correlation (b) SPS-UK Net-Load correlation
 :::
 
-@fig-net-load-corr-fourier displays the correlation analysis using sine/cosine transformations of calendar features. For the {{< acr MLVS-PT first_use=false >}} dataset, as shown in @fig-pt-net-load-corr-time-fourier, negative correlations are evident between net-load and the sine for DAY as well as Session sine (-0.5). These correlations suggest these variables strongly influence net-load, indicating lower demand on weekends and nights, with the sine peaking at midday and midnight, respectively. The strong negative correlation with Session sine reinforces the trend observed in the categorical session variable. This consistency suggests that the time-related features significantly impact net-load.
+@fig-net-load-corr-fourier displays the correlation analysis using sine/cosine transformations of calendar features. For the {{< acr MLVS-PT first_use=false >}} dataset, as shown in @fig-sub-pt-net-load-corr-time-fourier, negative correlations are evident between net-load and the sine for DAY as well as Session sine (-0.5). These correlations suggest these variables strongly influence net-load, indicating lower demand on weekends and nights, with the sine peaking at midday and midnight, respectively. The strong negative correlation with Session sine reinforces the trend observed in the categorical session variable. This consistency suggests that the time-related features significantly impact net-load.
 
 Additionally, net-load shows positive correlations (0.5) with cosine for DAY, HOUR, and Session. These correlations imply higher net-load on weekdays, specific days of the month, specific hours (possibly coinciding with peak demand periods), and during the day (cosine reaching its peak at midday).
 
 The stronger correlations with day of week and day of month contrast with the lack of a clear trend in the previous analysis using categorical day-of-week and day-of-month variables. This suggests that the sine/cosine features might capture different aspects of the relationship between net load and calendar features.
 
-In the {{< acr SPS-UK first_use=false >}} dataset, shown in @fig-pt-net-load-corr-time-fourier, the sine/cosine features capture the daily cycle similarly to the categorical HOUR variable but show weaker hour and session-time effects than in the {{< acr MLVS-PT first_use=false >}} dataset. Notably, a weak correlation emerges between DAY and DAYMTH, which wasn’t evident in the previous categorical analysis.
+In the {{< acr SPS-UK first_use=false >}} dataset, shown in @fig-sub-pt-net-load-corr-time-fourier, the sine/cosine features capture the daily cycle similarly to the categorical HOUR variable but show weaker hour and session-time effects than in the {{< acr MLVS-PT first_use=false >}} dataset. Notably, a weak correlation emerges between DAY and DAYMTH, which wasn’t evident in the previous categorical analysis.
 
 These findings underscore the potential benefits and limitations of using sine/cosine features for representing calendar variables. While they can sometimes offer more detailed insights, their effectiveness depends on the specific context and characteristics of the data.
 

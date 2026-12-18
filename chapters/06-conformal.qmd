@@ -99,9 +99,9 @@ The adaptive conformal framework requires forecasts of both the conditional mean
 The adaptive conformal framework described in @sec-sec-chap7-adaptive-cp requires a forecasting model capable of producing both point predictions, $\textcolor[HTML]{107591}{\mu}_{\textcolor[HTML]{7035B7}{\theta}}$, and adaptive scale estimates, $\textcolor[HTML]{7035B7}{\sigma}_{\textcolor[HTML]{7035B7}{\theta}}$. To this end, this chapter introduces {{< acr MLPGAM first_use=false >}}, a forecasting backbone that extends the {{< acr MLPF first_use=false >}} architecture presented in @sec-chap-four CLD:  [@Faustine2024] through a group-additive design inspired by {{< acr GAM plural=true >}} [@Hastie1990; @Hastie1986].
 
 ::: {#fig-mlpgam layout="[[35,45]]"}
-![MLPGAM](../figures/chapter-7/MLPGAMF.svg){#fig-mlpgam-arch}
+![MLPGAM](../figures/chapter-7/MLPGAMF.svg){#fig-sub-mlpgam-arch}
 
-![Encoders](../figures/chapter-7/MLPEncoder.svg){#fig-mlp-encoder}
+![Encoders](../figures/chapter-7/MLPEncoder.svg){#fig-sub-mlp-encoder}
 
 Proposed {{< acr MLPGAM first_use=false >}} architecture and encoder design. (a) Dedicated encoders for historical observations and future covariates. (b) Encoder block with an embedding layer and stacked feed-forward layers, including normalisation and optional residual connections.
 :::
@@ -110,7 +110,7 @@ Let $M=2$ denote the number of feature groups, where $\textcolor[HTML]{A6662D}{\
 
 ### Architecture {#sec-sub-chap7-mlpgam-architecture}
 
-@fig-mlp-encoder illustrates the internal structure of each encoder. At the input stage, {{< acr MLPGAM first_use=false >}} supports either a linear embedding or a one-dimensional convolutional embedding. The convolutional value embedding captures local temporal dependencies between neighbouring observations with minimal computational overhead, whereas the linear embedding projects each time step independently and does not explicitly encode temporal relationships [@wu2023timesnet]. The choice of value embedding, including the absence of an embedding layer, is determined through hyperparameter optimisation.
+@fig-sub-mlp-encoder illustrates the internal structure of each encoder. At the input stage, {{< acr MLPGAM first_use=false >}} supports either a linear embedding or a one-dimensional convolutional embedding. The convolutional value embedding captures local temporal dependencies between neighbouring observations with minimal computational overhead, whereas the linear embedding projects each time step independently and does not explicitly encode temporal relationships [@wu2023timesnet]. The choice of value embedding, including the absence of an embedding layer, is determined through hyperparameter optimisation.
 
 Each encoder consists of a stack of {{< acr FFN first_use=false >}} blocks. To improve robustness to varying sequence statistics and the small effective batch sizes typical in multi-horizon forecasting, we apply Layer Normalisation [@ba2016layer] within each block, replacing the Batch Normalisation used in @sec-chap-four. The design includes optional residual connections between successive {{< acr FFN first_use=false >}} blocks to facilitate gradient propagation and support deeper encoder configurations. Unlike the original {{< acr MLPF first_use=false >}}, we treat positional embeddings as tunable hyperparameters, so we evaluate their impact on forecasting performance during model selection.
 
@@ -251,9 +251,9 @@ Statistical comparisons are based on per-fold {{< acr MAE first_use=false >}} fo
 All experiments employ the rolling-origin backtesting protocol described in @sec-chap-chapter3. Ten evaluation folds are considered, each using a fixed four-month test window with the forecasting origin advancing by one month between consecutive folds. Within each fold, the pre-test period is partitioned into three strictly disjoint subsets: an expanding training set $\mathcal{D}_{\mathrm{train}}$, containing at least 12 months of data in the first fold, a two-month validation set $\mathcal{D}_{\mathrm{val}}$ used exclusively for model selection and early stopping, and a three-month calibration set $\mathcal{D}_{\mathrm{cal}}$ used exclusively for conformal calibration. The validation and test sets are identical across all models within a fold, and the test set remains strictly unseen throughout both training and calibration.
 
 ::: {#fig-ch7-split-scheme layout="[[85],[85]]"}
-![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_pt.svg){#fig-ch7-split-scheme-pt}
+![{{< acr MLVS-PT first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_pt.svg){#fig-sub-ch7-split-scheme-pt}
 
-![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_uk.svg){#fig-ch7-split-scheme-uk}
+![{{< acr SPS-UK first_use=false >}}](../figures/chapter-7/fig_ch7_split_scheme_mlvs_uk.svg){#fig-sub-ch7-split-scheme-uk}
 
 Rolling-origin cross-validation split scheme for the ten evaluation folds on (a) {{< acr MLVS-PT first_use=false >}} and (b) {{< acr SPS-UK first_use=false >}}. Each row shows one fold’s expanding training window, two-month validation set, three-month calibration set, and four-month test window, with the forecasting origin advancing by one month between consecutive folds.
 :::

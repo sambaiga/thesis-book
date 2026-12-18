@@ -8,19 +8,19 @@
 
 ## The Power Grid in the Age of the Energy Transition
 
-The power sector is undergoing a significant transformation driven by the critical goal of mitigating climate change. This transition entails a shift from conventional, fossil fuel-reliant energy sources to clean and sustainable renewable alternatives [@noauthor_future_2011; @mit2016utility]. The overarching goals of this transformation are to minimise carbon emissions, diversify the energy source portfolio, and improve the overall efficiency and reliability of the global power grid [@Pickett2011; @Bystrom2022]. According to a recent report from the International Energy Agency [@IEA2023], there has been a surge in global decarbonization investments, with clean energy investments reaching $\$1.7$ trillion in 2023 as shown in @fig-res-investment. This dynamic shift highlights the global commitment to a sustainable energy future.
+The power sector is undergoing a significant transformation driven by the critical goal of mitigating climate change. This transition entails a shift from conventional, fossil fuel-reliant energy sources to clean and sustainable renewable alternatives [@noauthor_future_2011; @mit2016utility]. The overarching goals of this transformation are to minimise carbon emissions, diversify the energy source portfolio, and improve the overall efficiency and reliability of the global power grid [@Pickett2011; @Bystrom2022]. According to a recent report from the International Energy Agency [@IEA2023], there has been a surge in global decarbonization investments, with clean energy investments reaching $\$1.7$ trillion in 2023 as shown in @fig-sub-res-investment. This dynamic shift highlights the global commitment to a sustainable energy future.
 
 ::: {#fig-parametric-cp-uk layout="[[55,35]]"}
-![Global energy investment](../figures/chapter-1/global_energy_investment.svg){#fig-res-investment}
+![Global energy investment](../figures/chapter-1/global_energy_investment.svg){#fig-sub-res-investment}
 
-![Average price for clean energy technologies](../figures/chapter-1/res_price.svg){#fig-res-price}
+![Average price for clean energy technologies](../figures/chapter-1/res_price.svg){#fig-sub-res-price}
 
 Global Clean Energy Investment and Average Technology Prices (2015-2023): Source: International Energy Agency (IEA).
 :::
 
 Building on this global trend, many countries have actively incorporated {{< acr RES >}} like {{< acr PV >}} and wind power into their national grids [@Paper_5]. {{< acr RES plural=true first_use=false >}} play a central role in mitigating climate change and adapting to its impacts [@noauthor_future_2011]. Interestingly, the adoption of {{< acr RES first_use=false >}} has also extended to residential and commercial buildings, with {{< acr PV first_use=false >}} becoming the most popular choice for building power plants [@Paper_2].
 
-As the penetration of {{< acr RES first_use=false >}} in the energy mix continues to grow, {{< acr BESS plural=true >}} are becoming increasingly crucial for ensuring a stable and consistent power supply [@das2018overview; @oskouei2022critical; @Paper_2; @Faraji2020]. The utility industry is actively exploring using {{< acr DER >}}s, such as small-scale to large-scale {{< acr PV first_use=false >}} and {{< acr BESS first_use=false >}}, to achieve grid balance and enhance energy resilience [@Evangelopoulos2016]. This trend is further supported by the surge in global clean energy investments, reaching \$1.7 trillion in 2023, as shown in @fig-res-investment. Additionally, the significant decrease in the cost of {{< acr DER first_use=false >}}s technologies, as illustrated in @fig-res-price, likely contributes to wider adoption.
+As the penetration of {{< acr RES first_use=false >}} in the energy mix continues to grow, {{< acr BESS plural=true >}} are becoming increasingly crucial for ensuring a stable and consistent power supply [@das2018overview; @oskouei2022critical; @Paper_2; @Faraji2020]. The utility industry is actively exploring using {{< acr DER >}}s, such as small-scale to large-scale {{< acr PV first_use=false >}} and {{< acr BESS first_use=false >}}, to achieve grid balance and enhance energy resilience [@Evangelopoulos2016]. This trend is further supported by the surge in global clean energy investments, reaching \$1.7 trillion in 2023, as shown in @fig-sub-res-investment. Additionally, the significant decrease in the cost of {{< acr DER first_use=false >}}s technologies, as illustrated in @fig-sub-res-price, likely contributes to wider adoption.
 
 The push for decarbonization extends beyond the power sector. Electrification across transportation and buildings has emerged as another critical strategy. The rise of {{< acr EV >}} and {{< acr EHS >}} [@Bystrom2022; @mit2016utility] is particularly noteworthy. This widespread adoption significantly increases load demands, shaping overall energy demand [@Bystrom2022]. These transformations signify a fundamental shift from the conventional, centralised power system to a decentralised power network, as illustrated in @fig-decentralised-grid.
 
@@ -61,11 +61,11 @@ Furthermore, increased demand and fluctuations tend to be concentrated during sp
 To address these challenges, grid operators can leverage digitalisation, specifically through the use of {{< acr ADMS >}} and advanced data analytics [@boardman2019advanced; @dubey2020paving]. {{< acr ADMS first_use=false >}} leverage sensors and algorithms to transform grid management. It empowers {{< acr DSO first_use=false >}}s to monitor, control, and orchestrate {{< acr LV first_use=false >}} assets in real-time. This translates to optimised and secure {{< acr LV first_use=false >}} operations, enabling effective integration of {{< acr DER first_use=false >}}s [@boardman2019advanced; @dubey2020paving].
 
 ::: {#fig-lv-control layout="[[75],[60,35]]"}
-![](../figures/chapter-1/forecast_optimise.svg){#fig-forecast-impact}
+![](../figures/chapter-1/forecast_optimise.svg){#fig-sub-forecast-impact}
 
-![](../figures/chapter-1/ev_charging_coordination.svg){#fig-ev-charging}
+![](../figures/chapter-1/ev_charging_coordination.svg){#fig-sub-ev-charging}
 
-![](../figures/chapter-1/PV_volt_var.svg){#fig-pv-inverter-control}
+![](../figures/chapter-1/PV_volt_var.svg){#fig-sub-pv-inverter-control}
 
 \(a\) Illustration of how forecasting can drive various control and optimisation decisions for operating power grids in the presence of DERs. (b) Illustration of how EV charging coordination can minimise peak loads and result in savings compared to standard charging. (c) Illustration of how PV penetration with volt-var inverter control strategies can improve system efficiency by reducing energy line losses.
 :::

@@ -55,6 +55,8 @@ def label_map() -> dict[str, str]:
                 out[lab] = "ALIAS:" + kind[6:]
                 continue
             out[lab] = f"{kind}-{slug(lab if kind == 'sec' else lab.split(':', 1)[-1])}"
+            if lab.startswith("subfig:"):  # a sub-figure label must not collide with the label of its figure
+                out[lab] = "fig-sub-" + slug(lab.split(":", 1)[-1])
             if lab.startswith("chap:"):
                 CHAPTER_NUMBER[lab] = number
     return out
