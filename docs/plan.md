@@ -19,6 +19,10 @@ keys and labels; ten pages compared side by side; `make check`.
 3 Chapter 10 and appendices. 4 Chapters 2 to 7, one pull request each, Chapter 6 last. 5 print edition and cover.
 6 publication, only on the author's go.
 
+## Status 2026-12-18
+All eight chapters, the front matter and Appendix B are converted and checked (docs/thesis-defects.md lists the defects of the submitted thesis).
+Open: publication, only on the author's go.
+
 ## Open items
 Font swap to TeX Gyre Heros (installed in user TeX Live; the extension names Libre Franklin and Jost in
 `latex/fonts.tex`, `_extension.yml` and `tokens/_tokens.scss`); publisher terms before any public release; the
