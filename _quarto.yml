@@ -13,6 +13,8 @@ book:
   title: "Efficient and Robust Machine Learning for Net-Load Forecasting in Low-Voltage Distribution Systems"
   subtitle: "PhD thesis, Instituto Superior Técnico, Universidade de Lisboa, 2026"
   author: Anthony Faustine
+  description: "PhD thesis of Anthony Faustine, Instituto Superior Técnico, Universidade de Lisboa (2026): efficient and robust machine learning for probabilistic net-load forecasting in low-voltage distribution systems."
+  favicon: assets/ist-logo.png
   appendices:
     - appendices/appendix-b.qmd
   chapters:

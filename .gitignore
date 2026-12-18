@@ -4,6 +4,7 @@ __pycache__/
 rendered_output/
 rendered_review/
 *.pdf
+!assets/*.pdf
 *.html
 !fonts/**
 .DS_Store
@@ -28,3 +29,5 @@ rendered_review/
 /index.log
 /ist-logo.png
 /texgyreheros-*.otf
+/site_libs/
+/index_files/
