@@ -29,6 +29,7 @@ Path("abstract.qmd").write_text(
 )
 resumo = page("Resumo", read("Thesis-MSc-Abstract-PT-Resumo.tex"), ("Palavras-chave:", read("Thesis-MSc-Abstract-PT-PalavrasChave.tex")))
 head, body = resumo.split("\n\n", 1)
-resumo = head + "\n\n```{=html}\n<div lang=\"pt\">\n```\n" + body.rstrip() + "\n\n```{=html}\n</div>\n```\n"
+resumo = head + "\n\n```{=html}\n<div lang=\"pt\">\n```\n\n::: {.content-visible when-format=\"pdf\"}\n```{=latex}\n\\begingroup\\portuguese\n```\n:::\n\n" + body.rstrip() + "\n\n```{=html}\n</div>\n```\n"
+resumo += '\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\endgroup\n```\n:::\n'
 resumo += '\n::: {.content-visible when-format="pdf"}\n```{=latex}\n\\tableofcontents\n\\listoffigures\n\\listoftables\n```\n:::\n'
 Path("resumo.qmd").write_text(resumo)

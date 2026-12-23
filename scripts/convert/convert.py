@@ -27,6 +27,21 @@ def strip_comments(text: str) -> str:
     return re.sub(r"(?<!\\)%.*", "", text)
 
 
+
+def corrected(text: str) -> str:
+    """The thesis source with the defects of the submitted PDF corrected (listed in docs/thesis-defects.md)."""
+    # \Ac{X} is \ac{X} with a capital first letter (it opens sentences); the acronym extension prints the same text.
+    text = text.replace("\\Ac{", "\\ac{").replace("{table*}", "{table}")
+    # A labelled equation* is cited by \cref but carries no number, so the reference printed a section: number it.
+    text = re.sub(r"\\begin\{equation\*\}(\s*\\label\{[^{}]+\}.*?)\\end\{equation\*\}", r"\\begin{equation}\1\\end{equation}", text, flags=re.S)
+    # Colour words left in front of table numbers: {blue}{0.164}.
+    text = re.sub(r"\{(?:blue|green|red)\}(?=\{[0-9.]+\})", "", text)
+    # The sets of horizon and context lengths were written with plain braces, which do not print.
+    text = re.sub(r"\\in\s*\{\s*([0-9][0-9, ]*?)\s*\}", r"\\in \\{ \1 \\}", text)
+    # An unclosed brace before "Event probabilities" (harmless in LaTeX, fatal for pandoc).
+    return text.replace("\n{Event probabilities are estimated", "\nEvent probabilities are estimated", 1)
+
+
 def slug(label: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]+", "-", label).strip("-").lower()
 
@@ -36,7 +51,7 @@ def label_map() -> dict[str, str]:
     """Quarto identifier of every label of the printed thesis, by the kind of object the label sits in."""
     out: dict[str, str] = {}
     for number, name in enumerate(CHAPTERS, 1):
-        text = strip_comments((SOURCE / "Chapters" / f"{name}.tex").read_text())
+        text = corrected(strip_comments((SOURCE / "Chapters" / f"{name}.tex").read_text()))
         kinds = {}
         for env, kind in (("figure", "fig"), ("table\\*?", "tbl"), ("algorithm", "alg"), ("equation\\*?", "eq"), ("align\\*?", "eq")):
             for m in re.finditer(rf"\\begin\{{({env})\}}(.*?)\\end\{{\1\}}", text, flags=re.S):
@@ -98,7 +113,7 @@ def mark_first_uses(text: str, name: str) -> str:
     """Rewrite the first use of each acronym in the whole thesis as \\acF or \\acpF. The package resets once, before Chapter 1."""
     seen: set[str] = set()
     for earlier in CHAPTERS[: CHAPTERS.index(name)]:
-        seen |= {k for _, _, k in acronym_keys(strip_comments((SOURCE / "Chapters" / f"{earlier}.tex").read_text()))}
+        seen |= {k for _, _, k in acronym_keys(corrected(strip_comments((SOURCE / "Chapters" / f"{earlier}.tex").read_text())))}
 
     def mark(m: re.Match) -> str:
         if m.group(2) in seen:
@@ -197,8 +212,8 @@ def replace_macros(text: str, tok: Tokens) -> str:
     text = units(math_macros(text))
     text = re.sub(r"(?<![\\$])\$(?!\$)(.+?)(?<!\\)\$", lambda m: tok.add(math_ac(m.group(0))), text)
     text = unwrap_groups(text)
-    # A review note macro left in the thesis: the printed text reads "CLD: [citation]"; kept as printed.
-    text = re.sub(r"\\cld\{(" + BRACES + r")\}", lambda m: " CLD: " + m.group(1), text)
+    # A review note macro left in the thesis printed "CLD: [citation]"; the citation is kept, the note label dropped.
+    text = re.sub(r"\\cld\{(" + BRACES + r")\}", lambda m: m.group(1), text)
     text = re.sub(r"\\texorpdfstring\{" + BRACES + r"\}\{([^{}]*)\}", r"\2", text)
     text = re.sub(r"\\acs\{([^{}]+)\}", lambda m: tok.add('{{< acr %s first_use=false >}}' % m.group(1)), text)
     text = re.sub(
@@ -292,6 +307,8 @@ def figure(body: str, tok: Tokens) -> str:
 # ---- tables ------------------------------------------------------------------------------------------------------
 def cell_md(cell: str, tok: Tokens) -> str:
     cell = cell.strip().replace("$<$", "\\textless{}").replace("$>$", "\\textgreater{}")  # a lone < inside $ confuses the pipe table
+    # A sign set as $-$0.02 is not math for pandoc (the closing $ is followed by a digit): write the sign itself.
+    cell = cell.replace("$-$", "\u2212").replace("$+$", "+")
     cell = re.sub(r"\s*(\$\\pm\$)\s*", "\u00a0\\1\u00a0", cell)  # keep mean ± deviation on one line
     cell = re.sub(r"\\multirow\{\d+\}\{\*\}\{" + BRACES + r"\}", r"\1", cell)
     cell = re.sub(r"\\multicolumn\{\d+\}\{[^{}]*\}\{" + BRACES + r"\}", r"\1", cell)
@@ -449,19 +466,13 @@ def equation(env: str, body: str, tok: Tokens, counter: list[int], prefix: str) 
         counter[0] += 1
         name = ident(labels[0]) if labels else f"eq-{prefix}-{counter[0]}"
         blocks.append(f"$$\n{row}\n$$ {{#{name}}}")
-    if env.startswith("align") and body.rstrip().endswith("\\\\"):
-        # A trailing \\ makes LaTeX number an empty row; keep the number so that the equations that follow keep theirs.
-        counter[0] += 1
-        blocks.append(f"$$\n\\,\n$$ {{#eq-{prefix}-{counter[0]}}}")
     return "\n\n".join(blocks)
 
 
 # ---- chapter -----------------------------------------------------------------------------------------------------
 def convert(src: Path) -> str:
     # \Ac{X} is \ac{X} with a capital first letter (it opens sentences); the acronym extension prints the same text.
-    source = strip_comments(src.read_text()).replace("\\Ac{", "\\ac{").replace("{table*}", "{table}")
-    # Chapter-6.tex opens a brace before "Event probabilities" that the submitted thesis never closes (harmless in LaTeX, fatal for pandoc).
-    source = source.replace("\n{Event probabilities are estimated", "\nEvent probabilities are estimated", 1)
+    source = corrected(strip_comments(src.read_text()))
     text = mark_first_uses(source, src.stem)
     # Pandoc does not close inline math at "$" that follows a space, so trim the inside of $ ... $.
     text = re.sub(r"(?<![\\$])\$(?!\$)([^$\n]*?)(?<!\\)\$(?!\$)", lambda m: "$" + m.group(1).strip() + "$", text)

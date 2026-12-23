@@ -1,4 +1,12 @@
+---
+title-block-style: none
+---
+
 ::: {.content-visible when-format="html"}
+```{=html}
+<style>#title-block-header{display:none}</style>
+```
+
 # Efficient and Robust Machine Learning for Net-Load Forecasting in Low-Voltage Distribution Systems {.unnumbered}
 
 **Anthony Faustine**
