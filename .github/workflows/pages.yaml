@@ -29,7 +29,7 @@ jobs:
       - name: Install the locked environment, including the pinned Quarto
         run: uv sync --locked
       - name: Check the brand
-        run: make check
+        run: uv run python -m tools.kn check
       - name: Render the web edition
         run: uv run quarto render --to kinyonga-book-html
       - name: Configure Pages
