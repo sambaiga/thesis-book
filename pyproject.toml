@@ -26,7 +26,7 @@ default-groups = ["dev"]
 
 [tool.codespell]
 ignore-words = "codespell.ignore"
-skip = "*.ttf,*.pdf,*.svg,uv.lock,tokens,fonts,rendered_output,.quarto,_freeze,.venv"
+skip = "*.ttf,*.pdf,*.svg,uv.lock,tokens,fonts,rendered_output,.quarto,_freeze,.venv,_extensions,references.bib,resumo.qmd,Efficient-and-Robust-*.tex,docs,scripts,tools,index_files"
 
 [tool.commitizen]
 name = "cz_conventional_commits"

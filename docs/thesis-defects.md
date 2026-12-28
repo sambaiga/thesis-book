@@ -13,6 +13,8 @@ The thesis sources are unchanged; correct them there to remove the difference.
 | 6 | Introduction of the MLPGAM backbone | A review note `\cld{~\cite{Faustine2024}}` prints "Chapter 4CLD: [citation]". | The label "CLD:" is dropped; the citation stays. |
 | 7 | Operational decision experiment | A `{` before "Event probabilities are estimated" is never closed. | The brace is removed. |
 | 7 | Tables of differences | Signs written `$-$0.02` print the dollar signs in the Markdown pipe tables. | The sign is written as the character itself. |
+| 3 | Figure caption, correlation of calendar features | "calender" for "calendar". | Spelled "calendar". |
+| 4 | Significance paragraph | "sigificance" for "significance". | Spelled "significance". |
 
 Chapter numbers are those of the printed thesis. Source lines: Chapter 3 `Chapters/Chapter-3.tex` 267 to 268; Chapter 6
 `Chapters/Chapter-7.tex` 169; Chapter 7 `Chapters/Chapter-6.tex` 821.

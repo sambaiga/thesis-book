@@ -334,7 +334,7 @@ We also observe that session has a moderate influence in the {{< acr MLVS-PT fir
 
 ![{{< acr SPS-UK first_use=false >}} corr](../figures/chapter-3/UK_net_load_correlation_fourier_time.svg){#fig-sub-uk-net-load-corr-time-fourier}
 
-Correlation coefficients (corr) transformed calender features. (a) MLVS-PT Net-Load correlation (b) SPS-UK Net-Load correlation
+Correlation coefficients (corr) transformed calendar features. (a) MLVS-PT Net-Load correlation (b) SPS-UK Net-Load correlation
 :::
 
 @fig-net-load-corr-fourier displays the correlation analysis using sine/cosine transformations of calendar features. For the {{< acr MLVS-PT first_use=false >}} dataset, as shown in @fig-sub-pt-net-load-corr-time-fourier, negative correlations are evident between net-load and the sine for DAY as well as Session sine (-0.5). These correlations suggest these variables strongly influence net-load, indicating lower demand on weekends and nights, with the sine peaking at midday and midnight, respectively. The strong negative correlation with Session sine reinforces the trend observed in the categorical session variable. This consistency suggests that the time-related features significantly impact net-load.

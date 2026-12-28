@@ -343,7 +343,7 @@ Interestingly, {{< acr RoPE first_use=false >}} did not significantly outperform
 
 ![{{< acr MLVS-PT first_use=false >}} {{< acr DM first_use=false >}}](../figures/chapter-5/PT_None_test_model.svg){#fig-sub-pt-dm-test-comb}
 
-MLPF model design statistical sigificance results on SPS-UK and MLVS-PT. (a) & (d) different embeddings with additional feature combinations, (c) & (d) statistical test results for various feature combination strategies without input embedding.
+MLPF model design statistical significance results on SPS-UK and MLVS-PT. (a) & (d) different embeddings with additional feature combinations, (c) & (d) statistical test results for various feature combination strategies without input embedding.
 :::
 
 Finally, we investigated the effectiveness of three techniques for combining feature representations: multi-head attention (ATTN), simple addition (ADD), and weighted sum (WTA). As depicted in @fig-sub-pt-comb-mae-avg and @fig-sub-pt-comb-mae-avg, ADD and WTA consistently outperformed ATTN across both datasets and embedding types. In {{< acr MLVS-PT first_use=false >}} dataset, ADD achieved an average {{< acr MAE first_use=false >}} reduction of 17.7% compared to ATTN, while WTA achieved a 17.5% reduction (data from @fig-sub-pt-comb-mae-avg). Similarly, in {{< acr SPS-UK first_use=false >}} dataset, ADD and WTA achieved respective {{< acr MAE first_use=false >}} reductions of 20% compared to ATTN as illustrated in @fig-sub-uk-comb-mae-avg).
