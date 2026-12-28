@@ -48,6 +48,7 @@ csl: ieee.csl
 filters:
   - acronyms
   - filters/highlights.lua
+  - filters/mathcolor.lua
 
 acronyms:
   fromfile: acronyms.yml
