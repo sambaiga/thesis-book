@@ -61,6 +61,8 @@ format:
     css: thesis.css
   kinyonga-book-pdf:
     toc: false
+    include-after-body:
+      - assets/back-cover.tex
 
 execute:
   freeze: auto
